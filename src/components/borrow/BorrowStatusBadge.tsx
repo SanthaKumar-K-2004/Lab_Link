@@ -53,9 +53,9 @@ export function BorrowStatusBadge({ status, size = "md" }: BorrowStatusBadgeProp
   return (
     <Badge 
       variant="outline" 
-      className={`${config.className} ${size === "sm" ? "text-xs py-0" : ""}`}
+      className={`${config.className} whitespace-nowrap ${size === "sm" ? "text-xs py-0" : ""}`}
     >
-      <span className="flex items-center gap-1">
+      <span className="flex items-center gap-1 whitespace-nowrap">
         {config.icon}
         {config.label}
       </span>

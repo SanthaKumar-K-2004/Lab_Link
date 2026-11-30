@@ -592,7 +592,7 @@ export default function Reports() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-col lg:flex-row gap-4 items-end justify-between">
-              <div className="flex flex-wrap gap-4 items-end">
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 sm:gap-4 items-end">
                 <div className="space-y-2">
                   <Label htmlFor="from-date">From Date</Label>
                   <Input
@@ -600,7 +600,7 @@ export default function Reports() {
                     type="date"
                     value={dateRange.from}
                     onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
-                    className="w-[160px]"
+                    className="w-full sm:w-[160px]"
                   />
                 </div>
                 <div className="space-y-2">
@@ -610,7 +610,7 @@ export default function Reports() {
                     type="date"
                     value={dateRange.to}
                     onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
-                    className="w-[160px]"
+                    className="w-full sm:w-[160px]"
                   />
                 </div>
                 <div className="space-y-2">
@@ -648,7 +648,7 @@ export default function Reports() {
                       }
                     }}
                   >
-                    <SelectTrigger className="w-[140px]">
+                    <SelectTrigger className="w-full sm:w-[140px]">
                       <SelectValue placeholder="Select range" />
                     </SelectTrigger>
                     <SelectContent>
@@ -663,7 +663,7 @@ export default function Reports() {
                 <div className="space-y-2">
                   <Label>Department</Label>
                   <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
-                    <SelectTrigger className="w-[160px]">
+                    <SelectTrigger className="w-full sm:w-[180px]">
                       <SelectValue placeholder="All Departments" />
                     </SelectTrigger>
                     <SelectContent>
@@ -677,7 +677,7 @@ export default function Reports() {
                 <div className="space-y-2">
                   <Label>Category</Label>
                   <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                    <SelectTrigger className="w-[160px]">
+                    <SelectTrigger className="w-full sm:w-[180px]">
                       <SelectValue placeholder="All Categories" />
                     </SelectTrigger>
                     <SelectContent>
@@ -715,11 +715,11 @@ export default function Reports() {
 
         {/* Tabs for different report views */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
-            <TabsTrigger value="requests">Requests</TabsTrigger>
-            <TabsTrigger value="departments">Departments</TabsTrigger>
+          <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full sm:w-fit justify-start">
+            <TabsTrigger value="overview" className="text-xs sm:text-sm">Overview</TabsTrigger>
+            <TabsTrigger value="inventory" className="text-xs sm:text-sm">Inventory</TabsTrigger>
+            <TabsTrigger value="requests" className="text-xs sm:text-sm">Requests</TabsTrigger>
+            <TabsTrigger value="departments" className="text-xs sm:text-sm">Departments</TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}

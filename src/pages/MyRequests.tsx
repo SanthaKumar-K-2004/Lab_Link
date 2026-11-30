@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { emitSync, subscribeSync } from "@/lib/realtimeSync";
 import {
   Card,
   CardContent,
@@ -127,42 +128,42 @@ export default function MyRequests() {
   );
   const [isExporting, setIsExporting] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      fetchMyRequests();
-      fetchItems();
-    }
-  }, [user]);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchMyRequests = async () => {
-    if (!user) return;
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from("borrow_requests")
-        .select(
-          `
+  const fetchMyRequests = useCallback(
+    async (showLoader = true) => {
+      if (!user) return;
+      if (showLoader) setIsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("borrow_requests")
+          .select(
+            `
           *,
           item:items(name, item_code, image_url)
         `,
-        )
-        .eq("student_id", user.id)
-        .order("created_at", { ascending: false });
+          )
+          .eq("student_id", user.id)
+          .order("created_at", { ascending: false });
 
-      if (error) throw error;
-      setRequests((data || []) as unknown as BorrowRequest[]);
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: error.message || "Failed to fetch your requests",
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+        if (error) throw error;
+        setRequests((data || []) as unknown as BorrowRequest[]);
+      } catch (error: any) {
+        if (showLoader) {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: error.message || "Failed to fetch your requests",
+          });
+        }
+      } finally {
+        if (showLoader) setIsLoading(false);
+      }
+    },
+    [user, toast],
+  );
 
-  const fetchItems = async () => {
+  const fetchItems = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from("items")
@@ -176,7 +177,61 @@ export default function MyRequests() {
     } catch (error) {
       console.error("Failed to fetch items:", error);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchMyRequests(true);
+    fetchItems();
+
+    const scheduleRefresh = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        fetchMyRequests(false);
+        fetchItems();
+      }, 200);
+    };
+
+    const channel = supabase
+      .channel(`my-requests-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "borrow_requests",
+          filter: `student_id=eq.${user.id}`,
+        },
+        scheduleRefresh,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "return_requests",
+          filter: `student_id=eq.${user.id}`,
+        },
+        scheduleRefresh,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "items" },
+        scheduleRefresh,
+      )
+      .subscribe();
+
+    const unsubscribeSync = subscribeSync(
+      ["borrow_requests", "return_requests", "items"],
+      scheduleRefresh,
+    );
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      supabase.removeChannel(channel);
+      unsubscribeSync();
+    };
+  }, [user, fetchMyRequests, fetchItems]);
 
   const resetForm = () => {
     const today = new Date();
@@ -253,8 +308,9 @@ export default function MyRequests() {
         title: "Success",
         description: "Borrow request submitted successfully",
       });
+      emitSync(["borrow_requests", "notifications"]);
       setDialogOpen(false);
-      fetchMyRequests();
+      fetchMyRequests(false);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -470,88 +526,162 @@ export default function MyRequests() {
                 </p>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Item</TableHead>
-                    <TableHead>Qty</TableHead>
-                    <TableHead>Duration</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Submitted</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                {/* Mobile Cards */}
+                <div className="space-y-3 md:hidden">
                   {filteredRequests.map((req) => (
-                    <TableRow key={req.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
-                            <Package className="h-5 w-5 text-muted-foreground" />
+                    <div
+                      key={req.id}
+                      className="p-3.5 rounded-xl border bg-card space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                            <Package className="h-4 w-4 text-muted-foreground" />
                           </div>
-                          <div>
-                            <p className="font-medium">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm truncate">
                               {req.item?.name || "Unknown"}
                             </p>
                             <p className="text-xs text-muted-foreground font-mono">
-                              {req.item?.item_code}
+                              {req.item?.item_code} · Qty: {req.quantity || 1}
                             </p>
                           </div>
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <span className="font-medium">{req.quantity || 1}</span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1 text-sm">
-                          <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                          {format(new Date(req.requested_start_date), "MMM d")}{" "}
-                          - {format(new Date(req.requested_end_date), "MMM d")}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <BorrowStatusBadge status={req.status} />
-                      </TableCell>
-                      <TableCell>
-                        <p className="text-xs text-muted-foreground">
+                        <BorrowStatusBadge status={req.status} size="sm" />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {format(new Date(req.requested_start_date), "MMM d")} -{" "}
+                          {format(new Date(req.requested_end_date), "MMM d")}
+                        </span>
+                        <span>
                           {formatDistanceToNow(new Date(req.created_at), {
                             addSuffix: true,
                           })}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          {/* View Details Button */}
-                          {(req.pickup_location ||
-                            req.staff_message ||
-                            req.conditions) && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openDetailDialog(req)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          )}
+                        </span>
+                      </div>
 
-                          {/* Submit Return Button */}
-                          {req.status === "approved" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-primary border-primary hover:bg-primary/10"
-                              onClick={() => openReturnDialog(req)}
-                            >
-                              <RotateCcw className="h-4 w-4 mr-1" />
-                              Return
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                      <div className="flex justify-end gap-2 pt-2 border-t">
+                        {(req.pickup_location ||
+                          req.staff_message ||
+                          req.conditions ||
+                          req.rejection_reason) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openDetailDialog(req)}
+                            className="h-8"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            Details
+                          </Button>
+                        )}
+                        {req.status === "approved" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-primary border-primary hover:bg-primary/10 h-8"
+                            onClick={() => openReturnDialog(req)}
+                          >
+                            <RotateCcw className="h-4 w-4 mr-1" />
+                            Return
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   ))}
-                </TableBody>
-              </Table>
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Item</TableHead>
+                        <TableHead>Qty</TableHead>
+                        <TableHead>Duration</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Submitted</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredRequests.map((req) => (
+                        <TableRow key={req.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
+                                <Package className="h-5 w-5 text-muted-foreground" />
+                              </div>
+                              <div>
+                                <p className="font-medium">
+                                  {req.item?.name || "Unknown"}
+                                </p>
+                                <p className="text-xs text-muted-foreground font-mono">
+                                  {req.item?.item_code}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-medium">{req.quantity || 1}</span>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1 text-sm whitespace-nowrap">
+                              <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                              {format(new Date(req.requested_start_date), "MMM d")}{" "}
+                              - {format(new Date(req.requested_end_date), "MMM d")}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <BorrowStatusBadge status={req.status} />
+                          </TableCell>
+                          <TableCell>
+                            <p className="text-xs text-muted-foreground whitespace-nowrap">
+                              {formatDistanceToNow(new Date(req.created_at), {
+                                addSuffix: true,
+                              })}
+                            </p>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              {/* View Details Button */}
+                              {(req.pickup_location ||
+                                req.staff_message ||
+                                req.conditions ||
+                                req.rejection_reason) && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => openDetailDialog(req)}
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              )}
+
+                              {/* Submit Return Button */}
+                              {req.status === "approved" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-primary border-primary hover:bg-primary/10"
+                                  onClick={() => openReturnDialog(req)}
+                                >
+                                  <RotateCcw className="h-4 w-4 mr-1" />
+                                  Return
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -643,7 +773,7 @@ export default function MyRequests() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="start_date">Start Date *</Label>
                 <Input
@@ -827,7 +957,18 @@ export default function MyRequests() {
           itemId={selectedRequest.item_id}
           itemName={selectedRequest.item?.name || "Unknown Item"}
           borrowedQuantity={selectedRequest.quantity || 1}
-          onSuccess={fetchMyRequests}
+          onSuccess={() => {
+            if (selectedRequest) {
+              setRequests((prev) =>
+                prev.map((r) =>
+                  r.id === selectedRequest.id
+                    ? { ...r, status: "return_pending" }
+                    : r,
+                ),
+              );
+            }
+            fetchMyRequests(false);
+          }}
         />
       )}
     </DashboardLayout>

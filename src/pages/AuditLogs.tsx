@@ -619,7 +619,7 @@ export default function AuditLogs() {
               />
             </div>
             <Select value={actionFilter} onValueChange={setActionFilter}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-full sm:w-[160px]">
                 <SelectValue placeholder="Filter by action" />
               </SelectTrigger>
               <SelectContent>
@@ -635,12 +635,12 @@ export default function AuditLogs() {
 
           {/* Date Range + Export */}
           <div className="flex flex-wrap gap-2 items-center">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <Input
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-[150px] text-sm"
+                className="flex-1 sm:w-[150px] text-sm"
                 placeholder="From"
               />
               <span className="text-muted-foreground text-sm">to</span>
@@ -648,7 +648,7 @@ export default function AuditLogs() {
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-[150px] text-sm"
+                className="flex-1 sm:w-[150px] text-sm"
                 placeholder="To"
               />
             </div>

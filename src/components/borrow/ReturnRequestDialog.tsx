@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { emitSync } from "@/lib/realtimeSync";
 import {
   Dialog,
   DialogContent,
@@ -107,9 +108,8 @@ export function ReturnRequestDialog({
     setIsSubmitting(true);
 
     try {
-      const { error } = await supabase
-        .from("return_requests")
-        .insert({
+      const [insertRes, updateRes] = await Promise.all([
+        supabase.from("return_requests").insert({
           borrow_request_id: borrowRequestId,
           student_id: user.id,
           item_id: itemId,
@@ -120,20 +120,24 @@ export function ReturnRequestDialog({
           return_image_url: returnImageUrl,
           notes: notes.trim() || null,
           status: "pending",
-        });
+        }),
+        supabase
+          .from("borrow_requests")
+          .update({ status: "return_pending" })
+          .eq("id", borrowRequestId),
+      ]);
 
-      if (error) throw error;
-
-      // Update borrow request status to return_pending
-      await supabase
-        .from("borrow_requests")
-        .update({ status: "return_pending" })
-        .eq("id", borrowRequestId);
+      if (insertRes.error) throw insertRes.error;
+      if (updateRes.error) {
+        console.error("Failed to update borrow request status:", updateRes.error);
+      }
 
       toast({
         title: "Return Submitted!",
         description: "Your return request has been submitted. Staff will verify and confirm.",
       });
+
+      emitSync(["borrow_requests", "return_requests", "notifications"]);
 
       // Reset form
       setQuantity(borrowedQuantity);
@@ -141,7 +145,7 @@ export function ReturnRequestDialog({
       setConditionNotes("");
       setReturnImageUrl("");
       setNotes("");
-      
+
       onSuccess?.();
       onClose();
     } catch (error: any) {
@@ -160,7 +164,7 @@ export function ReturnRequestDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <RotateCcw className="h-5 w-5 text-primary" />

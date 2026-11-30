@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { emitSync } from "@/lib/realtimeSync";
 import {
   Dialog,
   DialogContent,
@@ -16,32 +17,43 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { 
-  CalendarIcon, 
-  Loader2, 
-  CheckCircle, 
-  MapPin, 
-  FileText, 
+import {
+  CalendarIcon,
+  Loader2,
+  CheckCircle,
+  MapPin,
+  FileText,
   MessageSquare,
-  Clock
+  Clock,
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 
 interface ApprovalMessageDialogProps {
   isOpen: boolean;
   onClose: () => void;
   requestId: string;
+  itemId?: string;
+  quantity?: number;
+  requestedEndDate?: string;
   itemName: string;
   studentName: string;
   studentId: string;
-  onSuccess?: () => void;
+  onSuccess?: (patch?: {
+    pickup_location: string;
+    collection_datetime: string | null;
+    conditions: string | null;
+    staff_message: string | null;
+  }) => void;
 }
 
 export function ApprovalMessageDialog({
   isOpen,
   onClose,
   requestId,
+  itemId: propItemId,
+  quantity: propQuantity,
+  requestedEndDate: propEndDate,
   itemName,
   studentName,
   studentId,
@@ -49,13 +61,16 @@ export function ApprovalMessageDialog({
 }: ApprovalMessageDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  
+
   const [collectionDate, setCollectionDate] = useState<Date | undefined>(new Date());
+  const [datePopoverOpen, setDatePopoverOpen] = useState(false);
   const [collectionTime, setCollectionTime] = useState("10:00");
   const [pickupLocation, setPickupLocation] = useState("");
   const [conditions, setConditions] = useState("");
   const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const todayStart = startOfDay(new Date());
 
   const handleApprove = async () => {
     if (!user) {
@@ -79,121 +94,141 @@ export function ApprovalMessageDialog({
     setIsSubmitting(true);
 
     try {
-      // Combine date and time
-      const collectionDateTime = collectionDate 
+      const collectionDateTime = collectionDate
         ? new Date(`${format(collectionDate, "yyyy-MM-dd")}T${collectionTime}:00`)
         : null;
+      const collectionIso = collectionDateTime?.toISOString() || null;
+      const trimmedLocation = pickupLocation.trim();
+      const trimmedConditions = conditions.trim() || null;
+      const trimmedInstructions = additionalInstructions.trim() || null;
 
-      // Update borrow request status
-      const { error: updateError } = await supabase
+      // Step 1: Update borrow request and retrieve request/item details in parallel
+      const updatePromise = supabase
         .from("borrow_requests")
         .update({
           status: "approved",
           approved_by: user.id,
           approved_date: new Date().toISOString(),
-          collection_datetime: collectionDateTime?.toISOString(),
-          pickup_location: pickupLocation.trim(),
-          conditions: conditions.trim() || null,
-          staff_message: additionalInstructions.trim() || null,
+          collection_datetime: collectionIso,
+          pickup_location: trimmedLocation,
+          conditions: trimmedConditions,
+          staff_message: trimmedInstructions,
         })
         .eq("id", requestId);
 
+      const reqDetailsPromise =
+        propItemId && propQuantity
+          ? Promise.resolve({
+              data: {
+                item_id: propItemId,
+                quantity: propQuantity,
+                requested_end_date: propEndDate || null,
+                student_id: studentId,
+              },
+              error: null,
+            })
+          : supabase
+              .from("borrow_requests")
+              .select("item_id, quantity, requested_end_date, student_id")
+              .eq("id", requestId)
+              .single();
+
+      const itemPromise = propItemId
+        ? supabase
+            .from("items")
+            .select("current_quantity, status")
+            .eq("id", propItemId)
+            .single()
+        : Promise.resolve({ data: null, error: null });
+
+      const [{ error: updateError }, reqResult, prefetchedItem] = await Promise.all([
+        updatePromise,
+        reqDetailsPromise,
+        itemPromise,
+      ]);
+
       if (updateError) throw updateError;
 
-      // Get the borrow request details to find item and quantity
-      const { data: requestData, error: fetchError } = await supabase
-        .from("borrow_requests")
-        .select("item_id, quantity, requested_end_date, student_id")
-        .eq("id", requestId)
-        .single();
+      const requestData = reqResult.data;
+      let itemData = prefetchedItem.data;
 
-      if (fetchError) {
-        console.error("Failed to fetch request details:", fetchError);
-      } else if (requestData) {
-        // Reduce item quantity
-        const { data: itemData, error: itemFetchError } = await supabase
+      if (requestData && !itemData) {
+        const { data: fetchedItem } = await supabase
           .from("items")
           .select("current_quantity, status")
           .eq("id", requestData.item_id)
           .single();
-
-        if (!itemFetchError && itemData) {
-          const borrowQty = requestData.quantity || 1;
-          const newQuantity = Math.max(0, (itemData.current_quantity || 0) - borrowQty);
-          
-          // Determine new status based on quantity
-          let newStatus = itemData.status;
-          if (newQuantity <= 0) {
-            newStatus = 'borrowed'; // All units borrowed
-          }
-
-          const { error: updateItemError } = await supabase
-            .from("items")
-            .update({ 
-              current_quantity: newQuantity,
-              status: newStatus
-            })
-            .eq("id", requestData.item_id);
-
-          if (updateItemError) {
-            console.error("Failed to update item quantity:", updateItemError);
-          }
-        }
-
-        // Record the active checkout in issued_items so dashboard and active borrow tracking works
-        const targetStudentId = studentId || requestData.student_id;
-        const dueDate = requestData.requested_end_date ||
-          new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-        const { error: issueError } = await supabase
-          .from("issued_items")
-          .insert({
-            borrow_request_id: requestId,
-            item_id: requestData.item_id,
-            issued_to: targetStudentId,
-            issued_by: user.id,
-            due_date: dueDate,
-            quantity_issued: requestData.quantity || 1,
-            status: "active",
-            condition_at_issue: conditions.trim() || "Good",
-          });
-
-        if (issueError) {
-          console.error("Failed to create issued_items record:", issueError);
-        }
+        itemData = fetchedItem;
       }
 
-      // Create a borrow message for the student
-      const messageContent = `Your request to borrow ${itemName} has been approved!\n\n` +
+      const messageContent =
+        `Your request to borrow ${itemName} has been approved!\n\n` +
         `📅 Collection: ${collectionDateTime ? format(collectionDateTime, "PPP 'at' p") : "TBD"}\n` +
-        `📍 Pickup Location: ${pickupLocation}\n` +
-        (conditions ? `📋 Conditions: ${conditions}\n` : "") +
-        (additionalInstructions ? `💬 Instructions: ${additionalInstructions}` : "");
+        `📍 Pickup Location: ${trimmedLocation}\n` +
+        (trimmedConditions ? `📋 Conditions: ${trimmedConditions}\n` : "") +
+        (trimmedInstructions ? `💬 Instructions: ${trimmedInstructions}` : "");
 
-      const { error: messageError } = await supabase
-        .from("borrow_messages")
-        .insert({
+      // Step 2: Update stock, issue record, and create borrow message in parallel
+      const followUpOps: Promise<unknown>[] = [
+        supabase.from("borrow_messages").insert({
           borrow_request_id: requestId,
           sender_id: user.id,
           recipient_id: studentId,
           message_type: "approval",
           subject: `Borrow Request Approved: ${itemName}`,
           message: messageContent,
-          collection_datetime: collectionDateTime?.toISOString(),
-          pickup_location: pickupLocation.trim(),
-          conditions: conditions.trim() || null,
-          additional_instructions: additionalInstructions.trim() || null,
-        });
+          collection_datetime: collectionIso,
+          pickup_location: trimmedLocation,
+          conditions: trimmedConditions,
+          additional_instructions: trimmedInstructions,
+        }),
+      ];
 
-      if (messageError) {
-        console.error("Failed to create message:", messageError);
-        // Don't throw - the approval already succeeded
+      if (requestData) {
+        const borrowQty = requestData.quantity || 1;
+
+        if (itemData) {
+          const newQuantity = Math.max(0, (itemData.current_quantity || 0) - borrowQty);
+          const newStatus = newQuantity <= 0 ? "borrowed" : itemData.status;
+
+          followUpOps.push(
+            supabase
+              .from("items")
+              .update({
+                current_quantity: newQuantity,
+                status: newStatus,
+              })
+              .eq("id", requestData.item_id),
+          );
+        }
+
+        const targetStudentId = studentId || requestData.student_id;
+        const dueDate =
+          requestData.requested_end_date ||
+          new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+        followUpOps.push(
+          supabase.from("issued_items").insert({
+            borrow_request_id: requestId,
+            item_id: requestData.item_id,
+            issued_to: targetStudentId,
+            issued_by: user.id,
+            due_date: dueDate,
+            quantity_issued: borrowQty,
+            status: "active",
+            condition_at_issue: trimmedConditions || "Good",
+          }),
+        );
       }
+
+      await Promise.allSettled(followUpOps);
 
       toast({
         title: "Request Approved!",
-        description: `${studentName}'s request has been approved. They will be notified with your message.`,
+        description: `${studentName}'s request has been approved. They will be notified immediately.`,
       });
+
+      emitSync(["borrow_requests", "items", "issued_items", "notifications"]);
 
       // Reset form
       setPickupLocation("");
@@ -201,8 +236,13 @@ export function ApprovalMessageDialog({
       setAdditionalInstructions("");
       setCollectionDate(new Date());
       setCollectionTime("10:00");
-      
-      onSuccess?.();
+
+      onSuccess?.({
+        pickup_location: trimmedLocation,
+        collection_datetime: collectionIso,
+        conditions: trimmedConditions,
+        staff_message: trimmedInstructions,
+      });
       onClose();
     } catch (error: any) {
       console.error("Error approving request:", error);
@@ -218,69 +258,76 @@ export function ApprovalMessageDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-success" />
-            Approve Borrow Request
+            <CheckCircle className="h-5 w-5 text-success shrink-0" />
+            <span>Approve Borrow Request</span>
           </DialogTitle>
-          <DialogDescription>
-            Approve <strong>{studentName}</strong>'s request to borrow <strong>{itemName}</strong>. 
-            Add collection details and any conditions.
+          <DialogDescription className="break-words">
+            Approve <strong>{studentName}</strong>&apos;s request to borrow{" "}
+            <strong>{itemName}</strong>. Add collection details and any conditions.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          {/* Collection Date */}
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2">
-              <CalendarIcon className="h-4 w-4" />
-              Collection Date
-            </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !collectionDate && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {collectionDate ? format(collectionDate, "PPP") : "Select date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={collectionDate}
-                  onSelect={setCollectionDate}
-                  disabled={(date) => date < new Date()}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
+        <div className="space-y-4 py-2 min-w-0">
+          {/* Collection Date & Time */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2 min-w-0">
+              <Label className="flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4 shrink-0" />
+                Collection Date
+              </Label>
+              <Popover open={datePopoverOpen} onOpenChange={setDatePopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal min-w-0",
+                      !collectionDate && "text-muted-foreground",
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {collectionDate ? format(collectionDate, "PPP") : "Select date"}
+                    </span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={collectionDate}
+                    onSelect={(d) => {
+                      setCollectionDate(d);
+                      setDatePopoverOpen(false);
+                    }}
+                    disabled={(date) => date < todayStart}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
 
-          {/* Collection Time */}
-          <div className="space-y-2">
-            <Label htmlFor="time" className="flex items-center gap-2">
-              <Clock className="h-4 w-4" />
-              Collection Time
-            </Label>
-            <Input
-              id="time"
-              type="time"
-              value={collectionTime}
-              onChange={(e) => setCollectionTime(e.target.value)}
-              className="w-full"
-            />
+            <div className="space-y-2 min-w-0">
+              <Label htmlFor="time" className="flex items-center gap-2">
+                <Clock className="h-4 w-4 shrink-0" />
+                Collection Time
+              </Label>
+              <Input
+                id="time"
+                type="time"
+                value={collectionTime}
+                onChange={(e) => setCollectionTime(e.target.value)}
+                className="w-full"
+              />
+            </div>
           </div>
 
           {/* Pickup Location */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="location" className="flex items-center gap-2">
-              <MapPin className="h-4 w-4" />
+              <MapPin className="h-4 w-4 shrink-0" />
               Pickup Location *
             </Label>
             <Input
@@ -292,9 +339,9 @@ export function ApprovalMessageDialog({
           </div>
 
           {/* Conditions / Rules */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="conditions" className="flex items-center gap-2">
-              <FileText className="h-4 w-4" />
+              <FileText className="h-4 w-4 shrink-0" />
               Conditions / Rules (Optional)
             </Label>
             <Textarea
@@ -307,9 +354,9 @@ export function ApprovalMessageDialog({
           </div>
 
           {/* Additional Instructions */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="instructions" className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
+              <MessageSquare className="h-4 w-4 shrink-0" />
               Additional Instructions (Optional)
             </Label>
             <Textarea
@@ -322,8 +369,9 @@ export function ApprovalMessageDialog({
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
+        <DialogFooter className="pt-2">
           <Button
+            type="button"
             variant="outline"
             onClick={onClose}
             disabled={isSubmitting}
@@ -332,6 +380,7 @@ export function ApprovalMessageDialog({
             Cancel
           </Button>
           <Button
+            type="button"
             onClick={handleApprove}
             disabled={isSubmitting || !pickupLocation.trim()}
             className="w-full sm:w-auto bg-success hover:bg-success/90"

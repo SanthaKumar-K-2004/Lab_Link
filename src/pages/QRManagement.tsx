@@ -292,22 +292,22 @@ export default function QRManagement() {
         {/* Controls */}
         <Card>
           <CardContent className="pt-6">
-            <div className="flex flex-col lg:flex-row gap-4 items-end justify-between">
-              <div className="flex flex-wrap gap-3 items-end">
+            <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-end justify-between">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 items-stretch sm:items-end">
                 {/* Search */}
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     placeholder="Search items..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-10 w-[200px]"
+                    className="pl-10 w-full sm:w-[200px]"
                   />
                 </div>
                 
                 {/* Category Filter */}
                 <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger className="w-[150px]">
+                  <SelectTrigger className="w-full sm:w-[160px]">
                     <SelectValue placeholder="Category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -320,7 +320,7 @@ export default function QRManagement() {
                 
                 {/* QR Status Filter */}
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[140px]">
+                  <SelectTrigger className="w-full sm:w-[140px]">
                     <SelectValue placeholder="QR Status" />
                   </SelectTrigger>
                   <SelectContent>

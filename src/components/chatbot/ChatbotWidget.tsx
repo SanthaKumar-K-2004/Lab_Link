@@ -126,10 +126,10 @@ export function ChatbotWidget() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center hover:scale-110 animate-pulse-slow"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center hover:scale-110 animate-pulse-slow"
           aria-label="Open chat"
         >
-          <MessageCircle className="h-6 w-6" />
+          <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6" />
         </button>
       )}
 
@@ -139,8 +139,8 @@ export function ChatbotWidget() {
           className={cn(
             "fixed z-50 shadow-2xl transition-all duration-300 border-2",
             isMinimized
-              ? "bottom-6 right-6 w-72 h-14"
-              : "bottom-6 right-6 w-[380px] h-[520px] max-h-[80vh]",
+              ? "bottom-4 right-4 sm:bottom-6 sm:right-6 w-[calc(100vw-2rem)] sm:w-72 h-14"
+              : "bottom-3 left-3 right-3 sm:left-auto sm:bottom-6 sm:right-6 w-auto sm:w-[380px] h-[75vh] sm:h-[520px] max-h-[82vh]",
             "flex flex-col",
           )}
         >

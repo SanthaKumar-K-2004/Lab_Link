@@ -14,11 +14,11 @@ import {
   QrCode,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { emitSync, subscribeSync } from "@/lib/realtimeSync";
 import { useNavigate } from "react-router-dom";
 import {
   Popover,
@@ -62,29 +62,33 @@ export function Header({
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      fetchNotifications();
-      // Subscribe to realtime updates
-      const channel = supabase
-        .channel("notifications")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "notifications",
-            filter: `user_id=eq.${user.id}`,
-          },
-          () => {
-            fetchNotifications();
-          },
-        )
-        .subscribe();
+    if (!user) return;
+    fetchNotifications();
+    // Subscribe to realtime updates
+    const channel = supabase
+      .channel(`header-notifications-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          fetchNotifications();
+        },
+      )
+      .subscribe();
 
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    }
+    const unsubscribeSync = subscribeSync(["notifications"], () => {
+      fetchNotifications();
+    });
+
+    return () => {
+      supabase.removeChannel(channel);
+      unsubscribeSync();
+    };
   }, [user]);
 
   const fetchNotifications = async () => {
@@ -108,36 +112,50 @@ export function Header({
   };
 
   const markAsRead = async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+    );
+    setUnreadCount((prev) => Math.max(0, prev - 1));
+    emitSync("notifications");
     try {
       await supabase
         .from("notifications")
         .update({ is_read: true })
         .eq("id", id);
-      fetchNotifications();
     } catch (error) {
       console.error("Failed to mark as read:", error);
+      fetchNotifications();
     }
   };
 
   const markAllAsRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+    emitSync("notifications");
     try {
       await supabase
         .from("notifications")
         .update({ is_read: true })
         .eq("user_id", user?.id)
         .eq("is_read", false);
-      fetchNotifications();
     } catch (error) {
       console.error("Failed to mark all as read:", error);
+      fetchNotifications();
     }
   };
 
   const deleteNotification = async (id: string) => {
+    const removed = notifications.find((n) => n.id === id);
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (removed && !removed.is_read) {
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    }
+    emitSync("notifications");
     try {
       await supabase.from("notifications").delete().eq("id", id);
-      fetchNotifications();
     } catch (error) {
       console.error("Failed to delete notification:", error);
+      fetchNotifications();
     }
   };
 
@@ -167,20 +185,25 @@ export function Header({
     return <Info className="h-4 w-4 text-info" />;
   };
 
+  const openGlobalSearch = () => {
+    window.dispatchEvent(new CustomEvent("open-command-palette"));
+  };
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl px-4 sm:px-6">
-      <div className="flex items-center gap-4">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border/50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl px-3 sm:px-6">
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
         {/* Hamburger Menu Button - Enhanced */}
         <Button
           variant="ghost"
           size="icon"
           className={cn(
-            "lg:hidden relative overflow-hidden rounded-xl h-10 w-10",
+            "lg:hidden relative overflow-hidden rounded-xl h-10 w-10 shrink-0",
             "bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700",
             "text-white shadow-lg shadow-blue-500/25",
             "transition-all duration-300",
           )}
           onClick={onMenuClick}
+          aria-label="Toggle navigation menu"
         >
           <div className="relative">
             <Menu
@@ -203,33 +226,39 @@ export function Header({
         </Button>
 
         {/* Page Title */}
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-foreground">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-sm text-muted-foreground hidden sm:block">
+            <p className="text-sm text-muted-foreground hidden sm:block truncate">
               {subtitle}
             </p>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
-        {/* Search */}
-        <div className="relative hidden md:block">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search items, users..."
-            className="w-48 lg:w-64 pl-10 rounded-xl border-border/50 bg-muted/50 focus:bg-background transition-all"
-          />
-        </div>
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* Global Search (opens CommandPalette) */}
+        <button
+          type="button"
+          onClick={openGlobalSearch}
+          className="hidden md:flex items-center gap-2 w-48 lg:w-64 h-10 px-3 rounded-xl border border-border/50 bg-muted/50 hover:bg-background text-sm text-muted-foreground transition-all text-left"
+        >
+          <Search className="h-4 w-4 shrink-0" />
+          <span className="flex-1 truncate">Search items, users...</span>
+          <kbd className="hidden lg:inline-flex h-5 select-none items-center gap-0.5 rounded border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+            ⌘K
+          </kbd>
+        </button>
 
         {/* Mobile Search Button */}
         <Button
           variant="ghost"
           size="icon"
+          onClick={openGlobalSearch}
           className="md:hidden rounded-xl hover:bg-muted"
+          aria-label="Search"
         >
           <Search className="h-5 w-5" />
         </Button>

@@ -548,7 +548,7 @@ export default function Repairs() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="bg-muted/50 p-1 rounded-xl">
+          <TabsList className="flex-wrap h-auto gap-1 bg-muted/50 p-1 rounded-xl w-full sm:w-fit justify-start">
             <TabsTrigger value="my_queue" className="rounded-lg px-4">
               <User className="h-4 w-4 mr-2" />
               My Queue ({stats.assigned + stats.inProgress})

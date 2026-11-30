@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { enqueueOperation } from "@/lib/offlineQueue";
+import { emitSync } from "@/lib/realtimeSync";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +23,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { CalendarIcon, Loader2, HandHeart, Package } from "lucide-react";
-import { format, addDays } from "date-fns";
+import { format, addDays, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 
 interface BorrowRequestDialogProps {
@@ -32,6 +33,10 @@ interface BorrowRequestDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+}
+
+export function getMaxBorrowableQuantity(availableQuantity: number): number {
+  return availableQuantity > 0 ? Math.max(1, Math.floor(availableQuantity / 2)) : 0;
 }
 
 export function BorrowRequestDialog({
@@ -49,12 +54,15 @@ export function BorrowRequestDialog({
   const [endDate, setEndDate] = useState<Date | undefined>(
     addDays(new Date(), 7),
   );
+  const [startPopoverOpen, setStartPopoverOpen] = useState(false);
+  const [endPopoverOpen, setEndPopoverOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [purpose, setPurpose] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   /** Students can borrow at most half the current stock (0 if none available) */
-  const maxBorrowable = availableQuantity > 0 ? Math.max(1, Math.floor(availableQuantity / 2)) : 0;
+  const maxBorrowable = getMaxBorrowableQuantity(availableQuantity);
+  const todayStart = startOfDay(new Date());
 
   const handleQuantityChange = (value: string) => {
     const num = parseInt(value, 10);
@@ -63,6 +71,19 @@ export function BorrowRequestDialog({
     } else if (value === "") {
       setQuantity(1);
     }
+  };
+
+  const handleStartDateSelect = (date: Date | undefined) => {
+    setStartDate(date);
+    if (date && endDate && startOfDay(endDate) < startOfDay(date)) {
+      setEndDate(addDays(date, 1));
+    }
+    setStartPopoverOpen(false);
+  };
+
+  const handleEndDateSelect = (date: Date | undefined) => {
+    setEndDate(date);
+    setEndPopoverOpen(false);
   };
 
   const handleSubmit = async () => {
@@ -84,11 +105,11 @@ export function BorrowRequestDialog({
       return;
     }
 
-    if (endDate < startDate) {
+    if (startOfDay(endDate) < startOfDay(startDate)) {
       toast({
         variant: "destructive",
         title: "Invalid Dates",
-        description: "End date must be after start date.",
+        description: "End date must be on or after the start date.",
       });
       return;
     }
@@ -126,6 +147,8 @@ export function BorrowRequestDialog({
         description: `Your request to borrow ${quantity}x ${itemName} has been submitted. You'll be notified once it's reviewed.`,
       });
 
+      emitSync(["borrow_requests", "notifications"]);
+
       // Reset form
       setPurpose("");
       setQuantity(1);
@@ -150,7 +173,7 @@ export function BorrowRequestDialog({
         });
 
         toast({
-          title: "Saved Offline 📶",
+          title: "Saved Offline",
           description: `You are currently offline. Your borrow request for ${quantity}x ${itemName} has been saved locally and will automatically submit when connectivity is restored.`,
         });
 
@@ -175,24 +198,26 @@ export function BorrowRequestDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[460px]">
+        <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2">
-            <HandHeart className="h-5 w-5 text-primary" />
-            Request to Borrow
+            <HandHeart className="h-5 w-5 text-primary shrink-0" />
+            <span>Request to Borrow</span>
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             Submit a request to borrow <strong>{itemName}</strong>. Your request
             will be reviewed by staff.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 py-2 min-w-0">
           {/* Quantity */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="quantity" className="flex items-center gap-2">
-              <Package className="h-4 w-4" />
-              Quantity (max {maxBorrowable} of {availableQuantity} in stock)
+              <Package className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                Quantity (max {maxBorrowable} of {availableQuantity} in stock)
+              </span>
             </Label>
             <div className="flex items-center gap-2">
               <Input
@@ -214,27 +239,31 @@ export function BorrowRequestDialog({
           </div>
 
           {/* Start Date */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="start-date">Start Date</Label>
-            <Popover>
+            <Popover open={startPopoverOpen} onOpenChange={setStartPopoverOpen}>
               <PopoverTrigger asChild>
                 <Button
+                  id="start-date"
+                  type="button"
                   variant="outline"
                   className={cn(
-                    "w-full justify-start text-left font-normal",
+                    "w-full justify-start text-left font-normal min-w-0",
                     !startDate && "text-muted-foreground",
                   )}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {startDate ? format(startDate, "PPP") : "Select start date"}
+                  <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    {startDate ? format(startDate, "PPP") : "Select start date"}
+                  </span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
                   selected={startDate}
-                  onSelect={setStartDate}
-                  disabled={(date) => date < new Date()}
+                  onSelect={handleStartDateSelect}
+                  disabled={(date) => date < todayStart}
                   initialFocus
                 />
               </PopoverContent>
@@ -242,27 +271,31 @@ export function BorrowRequestDialog({
           </div>
 
           {/* End Date */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="end-date">End Date</Label>
-            <Popover>
+            <Popover open={endPopoverOpen} onOpenChange={setEndPopoverOpen}>
               <PopoverTrigger asChild>
                 <Button
+                  id="end-date"
+                  type="button"
                   variant="outline"
                   className={cn(
-                    "w-full justify-start text-left font-normal",
+                    "w-full justify-start text-left font-normal min-w-0",
                     !endDate && "text-muted-foreground",
                   )}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {endDate ? format(endDate, "PPP") : "Select end date"}
+                  <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    {endDate ? format(endDate, "PPP") : "Select end date"}
+                  </span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
                   selected={endDate}
-                  onSelect={setEndDate}
-                  disabled={(date) => date < (startDate || new Date())}
+                  onSelect={handleEndDateSelect}
+                  disabled={(date) => date < startOfDay(startDate || todayStart)}
                   initialFocus
                 />
               </PopoverContent>
@@ -270,20 +303,21 @@ export function BorrowRequestDialog({
           </div>
 
           {/* Purpose */}
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="purpose">Purpose (Optional)</Label>
             <Textarea
               id="purpose"
               placeholder="Describe why you need this item..."
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
-              className="min-h-[80px] resize-none"
+              className="min-h-[80px] w-full resize-none"
             />
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
+        <DialogFooter className="pt-2">
           <Button
+            type="button"
             variant="outline"
             onClick={onClose}
             disabled={isSubmitting}
@@ -292,17 +326,26 @@ export function BorrowRequestDialog({
             Cancel
           </Button>
           <Button
+            type="button"
             onClick={handleSubmit}
-            disabled={isSubmitting || !startDate || !endDate || quantity < 1 || maxBorrowable < 1}
-            className="w-full sm:w-auto"
+            disabled={
+              isSubmitting ||
+              !startDate ||
+              !endDate ||
+              quantity < 1 ||
+              maxBorrowable < 1
+            }
+            className="w-full sm:w-auto sm:max-w-[280px]"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Submitting...
+                <Loader2 className="h-4 w-4 mr-2 shrink-0 animate-spin" />
+                <span>Submitting...</span>
               </>
             ) : (
-              `Request ${quantity}x ${itemName}`
+              <span className="truncate">
+                Request {quantity}x {itemName}
+              </span>
             )}
           </Button>
         </DialogFooter>

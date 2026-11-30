@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { subscribeSync } from "@/lib/realtimeSync";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -140,10 +141,10 @@ export default function PublicItemDetail() {
   const [borrowDialogOpen, setBorrowDialogOpen] = useState(false);
 
   // Fetch item
-  useEffect(() => {
-    if (!id) return;
-    const fetchItem = async () => {
-      setIsLoading(true);
+  const fetchItem = useCallback(
+    async (showLoader = true) => {
+      if (!id) return;
+      if (showLoader) setIsLoading(true);
       const { data, error } = await supabase
         .from("items")
         .select(
@@ -159,8 +160,7 @@ export default function PublicItemDetail() {
       if (!error && data) {
         const itemData = data as unknown as ItemData;
         setItem(itemData);
-        setSelectedImage(itemData.image_url);
-        setCurrentImageIndex(0);
+        setSelectedImage((prev) => prev || itemData.image_url);
 
         // Fetch related items (same category)
         if (itemData.category_id) {
@@ -176,10 +176,35 @@ export default function PublicItemDetail() {
           setRelatedItems((related || []) as RelatedItem[]);
         }
       }
-      setIsLoading(false);
+      if (showLoader) setIsLoading(false);
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    setSelectedImage(null);
+    setCurrentImageIndex(0);
+    fetchItem(true);
+
+    if (!id) return;
+    const channel = supabase
+      .channel(`public-item-${id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "items", filter: `id=eq.${id}` },
+        () => fetchItem(false),
+      )
+      .subscribe();
+
+    const unsubscribeSync = subscribeSync(["items", "borrow_requests"], () => {
+      fetchItem(false);
+    });
+
+    return () => {
+      supabase.removeChannel(channel);
+      unsubscribeSync();
     };
-    fetchItem();
-  }, [id]);
+  }, [id, fetchItem]);
 
   const allImages = [item?.image_url, ...(item?.sub_images || [])].filter(
     Boolean,
@@ -697,8 +722,7 @@ export default function PublicItemDetail() {
           isOpen={borrowDialogOpen}
           onClose={() => setBorrowDialogOpen(false)}
           onSuccess={() => {
-            // Refresh item data
-            window.location.reload();
+            fetchItem(false);
           }}
         />
       )}

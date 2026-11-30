@@ -324,18 +324,18 @@ export default function KioskMode() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white flex flex-col">
       {/* Top Bar */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
-        <div className="flex items-center gap-4">
-          <div className="p-2 rounded-xl bg-blue-600 shadow-lg shadow-blue-500/30">
-            <QrCode className="h-6 w-6" />
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-4 border-b border-white/10">
+        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+          <div className="p-2 rounded-xl bg-blue-600 shadow-lg shadow-blue-500/30 shrink-0">
+            <QrCode className="h-5 w-5 sm:h-6 sm:w-6" />
           </div>
-          <div>
-            <h1 className="text-xl font-bold">LabLink Kiosk</h1>
-            <p className="text-blue-300 text-sm">Self-Service Checkout</p>
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-xl font-bold truncate">LabLink Kiosk</h1>
+            <p className="text-blue-300 text-xs sm:text-sm truncate">Self-Service Checkout</p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
+        <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
+          <div className="text-right hidden sm:block">
             <p className="font-mono text-lg">
               {format(currentTime, "HH:mm:ss")}
             </p>
@@ -347,7 +347,8 @@ export default function KioskMode() {
             variant="ghost"
             size="icon"
             onClick={toggleFullscreen}
-            className="text-white hover:bg-white/10"
+            className="text-white hover:bg-white/10 hidden sm:inline-flex"
+            aria-label="Toggle fullscreen"
           >
             <Maximize className="h-5 w-5" />
           </Button>
@@ -363,7 +364,7 @@ export default function KioskMode() {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex items-center justify-center p-6">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-2xl space-y-8">
           {/* IDLE / SCAN STEP */}
           {(step === "idle" || step === "scan") && (
@@ -508,7 +509,7 @@ export default function KioskMode() {
                 </Card>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Button
                   onClick={() => {
                     setAction("borrow");

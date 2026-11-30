@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { subscribeSync } from "@/lib/realtimeSync";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import {
   Card,
@@ -65,6 +66,8 @@ import {
   subMonths,
   startOfMonth,
   endOfMonth,
+  startOfDay,
+  endOfDay,
   isWithinInterval,
   parseISO,
 } from "date-fns";
@@ -140,12 +143,8 @@ export default function BorrowAnalytics() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    setIsLoading(true);
+  const fetchData = useCallback(async (showLoader = true) => {
+    if (showLoader) setIsLoading(true);
     try {
       const [borrowRes, returnRes, deptRes, activeBorrowsRes] =
         await Promise.all([
@@ -194,9 +193,42 @@ export default function BorrowAnalytics() {
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
-      setIsLoading(false);
+      if (showLoader) setIsLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchData(true);
+
+    const channel = supabase
+      .channel("borrow-analytics-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "borrow_requests" },
+        () => fetchData(false),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "return_requests" },
+        () => fetchData(false),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "issued_items" },
+        () => fetchData(false),
+      )
+      .subscribe();
+
+    const unsubscribeSync = subscribeSync(
+      ["borrow_requests", "return_requests", "issued_items"],
+      () => fetchData(false),
+    );
+
+    return () => {
+      supabase.removeChannel(channel);
+      unsubscribeSync();
+    };
+  }, [fetchData]);
 
   // Filtered data
   const filteredBorrows = useMemo(() => {
@@ -214,8 +246,8 @@ export default function BorrowAnalytics() {
 
       const reqDate = parseISO(req.created_at);
       const matchesDate = isWithinInterval(reqDate, {
-        start: parseISO(dateFrom),
-        end: parseISO(dateTo),
+        start: startOfDay(parseISO(dateFrom)),
+        end: endOfDay(parseISO(dateTo)),
       });
 
       return matchesDepartment && matchesStatus && matchesSearch && matchesDate;

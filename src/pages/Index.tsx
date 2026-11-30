@@ -137,33 +137,34 @@ export default function Index() {
         transition={{ duration: 0.5, ease: "easeOut" }}
         className="fixed top-0 z-50 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-blue-50/80 dark:border-slate-800/80 transition-all"
       >
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3">
+        <div className="container mx-auto flex h-16 items-center justify-between gap-2 px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2 sm:gap-3 shrink-0">
             <img
               src="/lablink-logo.png"
               alt="LabLink - Lab Smart"
-              className="h-10 w-auto object-contain"
+              className="h-8 sm:h-10 w-auto object-contain"
             />
           </Link>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-6 shrink-0">
             <Link
               to="/catalog"
-              className="text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap"
             >
-              Browse Catalog
+              <span className="sm:hidden">Catalog</span>
+              <span className="hidden sm:inline">Browse Catalog</span>
             </Link>
             <Link
               to="/auth"
-              className="text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap"
             >
               Sign In
             </Link>
             <Link to="/auth">
               <Button
-                className="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm px-5 py-2 h-auto shadow-[0_4px_14px_rgba(37,99,235,0.3)] transition-all flex items-center gap-1.5"
+                className="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm px-3.5 sm:px-5 py-2 h-auto shadow-[0_4px_14px_rgba(37,99,235,0.3)] transition-all flex items-center gap-1.5 whitespace-nowrap"
               >
                 Get Started
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Button>
             </Link>
           </div>

@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { subscribeSync } from "@/lib/realtimeSync";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -51,15 +52,9 @@ export default function MessageCenter() {
   const [activeTab, setActiveTab] = useState("all");
   const [selectedMessage, setSelectedMessage] = useState<BorrowMessage | null>(null);
 
-  useEffect(() => {
-    if (user) {
-      fetchMessages();
-    }
-  }, [user]);
-
-  const fetchMessages = async () => {
+  const fetchMessages = useCallback(async (showLoader = true) => {
     if (!user) return;
-    setIsLoading(true);
+    if (showLoader) setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from("borrow_messages")
@@ -79,17 +74,47 @@ export default function MessageCenter() {
     } catch (error) {
       console.error("Failed to fetch messages:", error);
     } finally {
-      setIsLoading(false);
+      if (showLoader) setIsLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchMessages(true);
+
+    const channel = supabase
+      .channel(`messages-live-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "borrow_messages",
+          filter: `recipient_id=eq.${user.id}`,
+        },
+        () => fetchMessages(false),
+      )
+      .subscribe();
+
+    const unsubscribeSync = subscribeSync(["borrow_requests", "notifications"], () => {
+      fetchMessages(false);
+    });
+
+    return () => {
+      supabase.removeChannel(channel);
+      unsubscribeSync();
+    };
+  }, [user, fetchMessages]);
 
   const markAsRead = async (id: string) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, is_read: true } : m)),
+    );
     try {
       await supabase
         .from("borrow_messages")
         .update({ is_read: true })
         .eq("id", id);
-      fetchMessages();
     } catch (error) {
       console.error("Failed to mark as read:", error);
     }
@@ -97,13 +122,13 @@ export default function MessageCenter() {
 
   const markAllAsRead = async () => {
     if (!user) return;
+    setMessages((prev) => prev.map((m) => ({ ...m, is_read: true })));
     try {
       await supabase
         .from("borrow_messages")
         .update({ is_read: true })
         .eq("recipient_id", user.id)
         .eq("is_read", false);
-      fetchMessages();
     } catch (error) {
       console.error("Failed to mark all as read:", error);
     }

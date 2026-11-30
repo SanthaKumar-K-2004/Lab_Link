@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { subscribeSync } from "@/lib/realtimeSync";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -159,25 +160,42 @@ export default function PublicCatalog() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   /* --- fetch data --- */
-  useEffect(() => {
-    const fetchAll = async () => {
-      setIsLoading(true);
-      const [itemsRes, catsRes, deptsRes] = await Promise.all([
-        supabase
-          .from("items")
-          .select(`*, category:categories(name), department:departments(name)`)
-          .neq("status", "archived")
-          .order("name"),
-        supabase.from("categories").select("id, name").order("name"),
-        supabase.from("departments").select("id, name").order("name"),
-      ]);
-      setItems((itemsRes.data || []) as unknown as CatalogItem[]);
-      setCategories((catsRes.data || []) as Category[]);
-      setDepartments((deptsRes.data || []) as Department[]);
-      setIsLoading(false);
-    };
-    fetchAll();
+  const fetchAll = useCallback(async (showLoader = true) => {
+    if (showLoader) setIsLoading(true);
+    const [itemsRes, catsRes, deptsRes] = await Promise.all([
+      supabase
+        .from("items")
+        .select(`*, category:categories(name), department:departments(name)`)
+        .neq("status", "archived")
+        .order("name"),
+      supabase.from("categories").select("id, name").order("name"),
+      supabase.from("departments").select("id, name").order("name"),
+    ]);
+    setItems((itemsRes.data || []) as unknown as CatalogItem[]);
+    setCategories((catsRes.data || []) as Category[]);
+    setDepartments((deptsRes.data || []) as Department[]);
+    if (showLoader) setIsLoading(false);
   }, []);
+
+  useEffect(() => {
+    fetchAll(true);
+
+    const channel = supabase
+      .channel("public-catalog-updates")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "items" },
+        () => fetchAll(false),
+      )
+      .subscribe();
+
+    const unsubscribeSync = subscribeSync(["items"], () => fetchAll(false));
+
+    return () => {
+      supabase.removeChannel(channel);
+      unsubscribeSync();
+    };
+  }, [fetchAll]);
 
   /* --- sync filters to URL --- */
   useEffect(() => {

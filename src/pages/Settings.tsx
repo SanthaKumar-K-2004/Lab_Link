@@ -329,7 +329,7 @@ export default function Settings() {
     >
       <div className="max-w-4xl">
         <Tabs defaultValue="profile" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-flex">
+          <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full lg:w-auto lg:inline-flex justify-start">
             <TabsTrigger value="profile" className="gap-2">
               <User className="h-4 w-4" />
               <span className="hidden sm:inline">Profile</span>

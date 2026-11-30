@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { subscribeSync } from "@/lib/realtimeSync";
 import { subMonths, format } from "date-fns";
 
 export interface StudentDashboardStats {
@@ -65,6 +66,7 @@ export interface StudentDashboardStats {
 
 export const useStudentDashboardStats = () => {
   const { user } = useAuth();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [stats, setStats] = useState<StudentDashboardStats>({
     fullName: "",
     email: "",
@@ -87,11 +89,13 @@ export const useStudentDashboardStats = () => {
     refetch: () => {},
   });
 
-  const fetchStats = useCallback(async () => {
+  const fetchStats = useCallback(async (showLoader = false) => {
     if (!user) return;
 
     try {
-      setStats((prev) => ({ ...prev, isLoading: true }));
+      if (showLoader) {
+        setStats((prev) => ({ ...prev, isLoading: true }));
+      }
 
       const userId = user.id;
       const sixMonthsAgo = subMonths(new Date(), 6).toISOString();
@@ -255,6 +259,7 @@ export const useStudentDashboardStats = () => {
       const borrowStatusDistribution = [
         { name: "Pending", value: pendingRequests, color: "#f59e0b" },
         { name: "Approved", value: approvedRequests, color: "#22c55e" },
+        { name: "Returned", value: returnedItems, color: "#3b82f6" },
         { name: "Rejected", value: rejectedRequests, color: "#ef4444" },
       ].filter((item) => item.value > 0);
 
@@ -271,7 +276,9 @@ export const useStudentDashboardStats = () => {
         return {
           name: monthKey,
           requests: monthRequests.length,
-          approved: monthRequests.filter((r) => r.status === "approved").length,
+          approved: monthRequests.filter((r) =>
+            ["approved", "returned", "return_pending"].includes(r.status),
+          ).length,
         };
       });
 
@@ -294,7 +301,7 @@ export const useStudentDashboardStats = () => {
         monthlyBorrowTrends,
         isLoading: false,
         lastUpdated: new Date(),
-        refetch: fetchStats,
+        refetch: () => fetchStats(false),
       });
     } catch (error) {
       console.error("Error fetching student dashboard stats:", error);
@@ -307,7 +314,14 @@ export const useStudentDashboardStats = () => {
   }, [user]);
 
   useEffect(() => {
-    fetchStats();
+    fetchStats(true);
+
+    const scheduleRefresh = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        fetchStats(false);
+      }, 250);
+    };
 
     // Real-time subscriptions for student-relevant tables
     const channel = supabase
@@ -315,31 +329,38 @@ export const useStudentDashboardStats = () => {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "borrow_requests" },
-        () => fetchStats(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "issued_items" },
-        () => fetchStats(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "return_requests" },
-        () => fetchStats(),
+        scheduleRefresh,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications" },
-        () => fetchStats(),
+        scheduleRefresh,
       )
       .subscribe();
 
+    const unsubscribeSync = subscribeSync(
+      ["borrow_requests", "issued_items", "return_requests", "notifications"],
+      scheduleRefresh,
+    );
+
     return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
       supabase.removeChannel(channel);
+      unsubscribeSync();
     };
   }, [fetchStats]);
 
-  return { ...stats, refetch: fetchStats };
+  return { ...stats, refetch: () => fetchStats(false) };
 };
 
 export default useStudentDashboardStats;

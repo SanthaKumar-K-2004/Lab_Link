@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { emitSync } from "@/lib/realtimeSync";
 import {
   Dialog,
   DialogContent,
@@ -64,8 +66,9 @@ export function ReturnVerificationDialog({
   studentName,
   onSuccess,
 }: ReturnVerificationDialogProps) {
+  const { user } = useAuth();
   const { toast } = useToast();
-  
+
   const [rejectionReason, setRejectionReason] = useState("");
   const [isAccepting, setIsAccepting] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
@@ -78,77 +81,73 @@ export function ReturnVerificationDialog({
     setIsAccepting(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const currentUserId =
+        user?.id || (await supabase.auth.getUser()).data.user?.id;
+      const nowIso = new Date().toISOString();
 
-      const { error } = await supabase
-        .from("return_requests")
-        .update({
-          status: "accepted",
-          verified_by: user?.id,
-          verified_at: new Date().toISOString(),
-        })
-        .eq("id", returnRequest.id);
-
-      if (error) throw error;
-
-      // Increase item quantity (restore returned items to inventory)
-      const { data: itemData, error: itemFetchError } = await supabase
-        .from("items")
-        .select("current_quantity, status")
-        .eq("id", returnRequest.item_id)
-        .single();
-
-      if (!itemFetchError && itemData) {
-        const returnQty = returnRequest.quantity || 1;
-        const newQuantity = (itemData.current_quantity || 0) + returnQty;
-        
-        // If item was fully borrowed (status = 'borrowed'), restore to 'available'
-        const newStatus = itemData.status === 'borrowed' ? 'available' : itemData.status;
-
-        const { error: updateItemError } = await supabase
-          .from("items")
-          .update({ 
-            current_quantity: newQuantity,
-            status: newStatus
+      // Step 1: Update return_request AND fetch current item quantity/status in parallel
+      const [returnUpdateRes, itemFetchRes] = await Promise.all([
+        supabase
+          .from("return_requests")
+          .update({
+            status: "accepted",
+            verified_by: currentUserId,
+            verified_at: nowIso,
           })
-          .eq("id", returnRequest.item_id);
+          .eq("id", returnRequest.id),
+        supabase
+          .from("items")
+          .select("current_quantity, status")
+          .eq("id", returnRequest.item_id)
+          .single(),
+      ]);
 
-        if (updateItemError) {
-          console.error("Failed to update item quantity:", updateItemError);
-        }
+      if (returnUpdateRes.error) throw returnUpdateRes.error;
+
+      // Step 2: Update item quantity/status, borrow_request, and issued_items in parallel
+      const followUpOps: Promise<unknown>[] = [
+        supabase
+          .from("borrow_requests")
+          .update({
+            status: "returned",
+            actual_return_date: nowIso,
+          })
+          .eq("id", returnRequest.borrow_request_id),
+        supabase
+          .from("issued_items")
+          .update({
+            status: "returned",
+            returned_date: nowIso,
+          })
+          .eq("borrow_request_id", returnRequest.borrow_request_id)
+          .eq("status", "active"),
+      ];
+
+      if (!itemFetchRes.error && itemFetchRes.data) {
+        const returnQty = returnRequest.quantity || 1;
+        const newQuantity = (itemFetchRes.data.current_quantity || 0) + returnQty;
+        const newStatus =
+          itemFetchRes.data.status === "borrowed" ? "available" : itemFetchRes.data.status;
+
+        followUpOps.push(
+          supabase
+            .from("items")
+            .update({
+              current_quantity: newQuantity,
+              status: newStatus,
+            })
+            .eq("id", returnRequest.item_id),
+        );
       }
 
-      // Update borrow request to "returned" status
-      const { error: borrowUpdateError } = await supabase
-        .from("borrow_requests")
-        .update({ 
-          status: "returned",
-          actual_return_date: new Date().toISOString()
-        })
-        .eq("id", returnRequest.borrow_request_id);
-
-      if (borrowUpdateError) {
-        console.error("Failed to update borrow request status:", borrowUpdateError);
-      }
-
-      // Update issued_items to "returned" status so dashboard active borrows decrements correctly
-      const { error: issuedUpdateError } = await supabase
-        .from("issued_items")
-        .update({
-          status: "returned",
-          returned_date: new Date().toISOString(),
-        })
-        .eq("borrow_request_id", returnRequest.borrow_request_id)
-        .eq("status", "active");
-
-      if (issuedUpdateError) {
-        console.error("Failed to update issued_items status:", issuedUpdateError);
-      }
+      await Promise.allSettled(followUpOps);
 
       toast({
         title: "Return Accepted",
         description: `${studentName}'s return of ${itemName} has been verified and accepted.`,
       });
+
+      emitSync(["borrow_requests", "return_requests", "issued_items", "items", "notifications"]);
 
       onSuccess?.();
       onClose();
@@ -165,7 +164,8 @@ export function ReturnVerificationDialog({
   };
 
   const handleReject = async () => {
-    if (!rejectionReason.trim()) {
+    const trimmedReason = rejectionReason.trim();
+    if (!trimmedReason) {
       toast({
         variant: "destructive",
         title: "Reason Required",
@@ -177,30 +177,36 @@ export function ReturnVerificationDialog({
     setIsRejecting(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const currentUserId =
+        user?.id || (await supabase.auth.getUser()).data.user?.id;
 
-      const { error } = await supabase
-        .from("return_requests")
-        .update({
-          status: "rejected",
-          verified_by: user?.id,
-          verified_at: new Date().toISOString(),
-          rejection_reason: rejectionReason.trim(),
-        })
-        .eq("id", returnRequest.id);
+      const [returnRes, borrowRes] = await Promise.all([
+        supabase
+          .from("return_requests")
+          .update({
+            status: "rejected",
+            verified_by: currentUserId,
+            verified_at: new Date().toISOString(),
+            rejection_reason: trimmedReason,
+          })
+          .eq("id", returnRequest.id),
+        supabase
+          .from("borrow_requests")
+          .update({ status: "approved" })
+          .eq("id", returnRequest.borrow_request_id),
+      ]);
 
-      if (error) throw error;
-
-      // Update borrow request back to approved (still active)
-      await supabase
-        .from("borrow_requests")
-        .update({ status: "approved" })
-        .eq("id", returnRequest.borrow_request_id);
+      if (returnRes.error) throw returnRes.error;
+      if (borrowRes.error) {
+        console.error("Failed to revert borrow request status:", borrowRes.error);
+      }
 
       toast({
         title: "Return Rejected",
         description: `${studentName}'s return has been rejected. They will be notified.`,
       });
+
+      emitSync(["borrow_requests", "return_requests", "notifications"]);
 
       setRejectionReason("");
       setShowRejectionForm(false);
@@ -220,7 +226,7 @@ export function ReturnVerificationDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[550px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-primary" />
@@ -231,9 +237,9 @@ export function ReturnVerificationDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-4 py-2">
           {/* Return Details */}
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div className="flex items-center gap-2">
               <Package className="h-4 w-4 text-muted-foreground" />
               <span className="text-muted-foreground">Quantity:</span>

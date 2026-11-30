@@ -122,6 +122,19 @@ export default function DamageReports() {
 
   useEffect(() => {
     fetchReports();
+
+    const channel = supabase
+      .channel("damage-reports-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "damage_reports" },
+        () => fetchReports(),
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const fetchReports = async () => {
@@ -394,12 +407,12 @@ export default function DamageReports() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="pending">Pending ({pendingCount})</TabsTrigger>
-            <TabsTrigger value="reviewing">Reviewing ({reviewingCount})</TabsTrigger>
-            <TabsTrigger value="maintenance_scheduled">Maintenance</TabsTrigger>
-            <TabsTrigger value="resolved">Resolved</TabsTrigger>
-            <TabsTrigger value="all">All</TabsTrigger>
+          <TabsList className="flex-wrap h-auto gap-1 p-1 w-full sm:w-fit justify-start">
+            <TabsTrigger value="pending" className="text-xs sm:text-sm">Pending ({pendingCount})</TabsTrigger>
+            <TabsTrigger value="reviewing" className="text-xs sm:text-sm">Reviewing ({reviewingCount})</TabsTrigger>
+            <TabsTrigger value="maintenance_scheduled" className="text-xs sm:text-sm">Maintenance</TabsTrigger>
+            <TabsTrigger value="resolved" className="text-xs sm:text-sm">Resolved</TabsTrigger>
+            <TabsTrigger value="all" className="text-xs sm:text-sm">All</TabsTrigger>
           </TabsList>
 
           <TabsContent value={activeTab} className="mt-4">

@@ -79,6 +79,9 @@
   * {
     @apply border-border;
   }
+  html, body {
+    overflow-x: hidden;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -327,7 +330,7 @@
 
 /* Premium Chart Card Enhancements */
 .dashboard-card {
-  @apply bg-white dark:bg-gray-900 rounded-2xl border-0 p-5;
+  @apply bg-white dark:bg-gray-900 rounded-2xl border-0 p-2 sm:p-5 overflow-hidden;
   box-shadow: 
     0 1px 3px rgba(0, 0, 0, 0.04),
     0 4px 12px rgba(0, 0, 0, 0.06);

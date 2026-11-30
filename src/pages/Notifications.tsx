@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { emitSync, subscribeSync } from "@/lib/realtimeSync";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,15 +31,9 @@ export default function Notifications() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    if (user) {
-      fetchNotifications();
-    }
-  }, [user]);
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async (showLoader = true) => {
     if (!user) return;
-    setIsLoading(true);
+    if (showLoader) setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from("notifications")
@@ -51,38 +46,74 @@ export default function Notifications() {
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
     } finally {
-      setIsLoading(false);
+      if (showLoader) setIsLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchNotifications(true);
+
+    const channel = supabase
+      .channel(`notifications-page-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => fetchNotifications(false),
+      )
+      .subscribe();
+
+    const unsubscribeSync = subscribeSync(["notifications"], () => {
+      fetchNotifications(false);
+    });
+
+    return () => {
+      supabase.removeChannel(channel);
+      unsubscribeSync();
+    };
+  }, [user, fetchNotifications]);
 
   const markAsRead = async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+    );
+    emitSync("notifications");
     try {
       await supabase.from("notifications").update({ is_read: true }).eq("id", id);
-      fetchNotifications();
     } catch (error) {
       console.error("Failed to mark as read:", error);
+      fetchNotifications(false);
     }
   };
 
   const markAllAsRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    emitSync("notifications");
     try {
       await supabase
         .from("notifications")
         .update({ is_read: true })
         .eq("user_id", user?.id)
         .eq("is_read", false);
-      fetchNotifications();
     } catch (error) {
       console.error("Failed to mark all as read:", error);
+      fetchNotifications(false);
     }
   };
 
   const deleteNotification = async (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    emitSync("notifications");
     try {
       await supabase.from("notifications").delete().eq("id", id);
-      fetchNotifications();
     } catch (error) {
       console.error("Failed to delete notification:", error);
+      fetchNotifications(false);
     }
   };
 

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { emitSync } from "@/lib/realtimeSync";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +23,7 @@ interface RejectionDialogProps {
   itemName: string;
   studentName: string;
   studentId: string;
-  onSuccess?: () => void;
+  onSuccess?: (reason?: string) => void;
 }
 
 export function RejectionDialog({
@@ -33,13 +35,15 @@ export function RejectionDialog({
   studentId,
   onSuccess,
 }: RejectionDialogProps) {
+  const { user } = useAuth();
   const { toast } = useToast();
-  
+
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleReject = async () => {
-    if (!reason.trim()) {
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
       toast({
         variant: "destructive",
         title: "Missing Information",
@@ -51,35 +55,33 @@ export function RejectionDialog({
     setIsSubmitting(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const currentUserId =
+        user?.id || (await supabase.auth.getUser()).data.user?.id;
 
-      // Update borrow request status
-      const { error: updateError } = await supabase
-        .from("borrow_requests")
-        .update({
-          status: "rejected",
-          approved_by: user?.id,
-          approved_date: new Date().toISOString(),
-          rejection_reason: reason.trim(),
-        })
-        .eq("id", requestId);
-
-      if (updateError) throw updateError;
-
-      // Create a borrow message for the student
-      const { error: messageError } = await supabase
-        .from("borrow_messages")
-        .insert({
+      // Run borrow request rejection and student message creation in parallel
+      const [updateRes, msgRes] = await Promise.all([
+        supabase
+          .from("borrow_requests")
+          .update({
+            status: "rejected",
+            approved_by: currentUserId,
+            approved_date: new Date().toISOString(),
+            rejection_reason: trimmedReason,
+          })
+          .eq("id", requestId),
+        supabase.from("borrow_messages").insert({
           borrow_request_id: requestId,
-          sender_id: user?.id,
+          sender_id: currentUserId,
           recipient_id: studentId,
           message_type: "rejection",
           subject: `Borrow Request Rejected: ${itemName}`,
-          message: `Your request to borrow ${itemName} has been rejected.\n\nReason: ${reason}`,
-        });
+          message: `Your request to borrow ${itemName} has been rejected.\n\nReason: ${trimmedReason}`,
+        }),
+      ]);
 
-      if (messageError) {
-        console.error("Failed to create message:", messageError);
+      if (updateRes.error) throw updateRes.error;
+      if (msgRes.error) {
+        console.error("Failed to create message:", msgRes.error);
       }
 
       toast({
@@ -87,8 +89,10 @@ export function RejectionDialog({
         description: `${studentName}'s request has been rejected. They will be notified.`,
       });
 
+      emitSync(["borrow_requests", "notifications"]);
+
       setReason("");
-      onSuccess?.();
+      onSuccess?.(trimmedReason);
       onClose();
     } catch (error: any) {
       console.error("Error rejecting request:", error);
@@ -104,20 +108,20 @@ export function RejectionDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2 text-destructive">
-            <XCircle className="h-5 w-5" />
-            Reject Borrow Request
+            <XCircle className="h-5 w-5 shrink-0" />
+            <span>Reject Borrow Request</span>
           </DialogTitle>
-          <DialogDescription>
-            Reject <strong>{studentName}</strong>'s request to borrow <strong>{itemName}</strong>.
-            Please provide a reason.
+          <DialogDescription className="break-words">
+            Reject <strong>{studentName}</strong>&apos;s request to borrow{" "}
+            <strong>{itemName}</strong>. Please provide a reason.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
+        <div className="space-y-4 py-2 min-w-0">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="reason">Reason for Rejection *</Label>
             <Textarea
               id="reason"
@@ -129,8 +133,9 @@ export function RejectionDialog({
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
+        <DialogFooter className="pt-2">
           <Button
+            type="button"
             variant="outline"
             onClick={onClose}
             disabled={isSubmitting}
@@ -139,6 +144,7 @@ export function RejectionDialog({
             Cancel
           </Button>
           <Button
+            type="button"
             variant="destructive"
             onClick={handleReject}
             disabled={isSubmitting || !reason.trim()}

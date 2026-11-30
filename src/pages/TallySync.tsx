@@ -345,7 +345,7 @@ export default function TallySync() {
 
         {/* Tabs: Mappings & Logs */}
         <Tabs defaultValue="mappings" className="w-full">
-          <TabsList>
+          <TabsList className="flex-wrap h-auto gap-1 p-1 w-full sm:w-fit justify-start">
             <TabsTrigger value="mappings">
               <ArrowUpDown className="h-4 w-4 mr-1" />
               Mappings ({mappings.length})

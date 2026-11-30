@@ -228,11 +228,11 @@ export default function History() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-            <TabsTrigger value="approved">Active</TabsTrigger>
-            <TabsTrigger value="returned">Completed</TabsTrigger>
+          <TabsList className="flex-wrap h-auto gap-1 p-1 w-full sm:w-fit justify-start">
+            <TabsTrigger value="all" className="text-xs sm:text-sm">All</TabsTrigger>
+            <TabsTrigger value="pending" className="text-xs sm:text-sm">Pending</TabsTrigger>
+            <TabsTrigger value="approved" className="text-xs sm:text-sm">Active</TabsTrigger>
+            <TabsTrigger value="returned" className="text-xs sm:text-sm">Completed</TabsTrigger>
           </TabsList>
 
           <TabsContent value={activeTab} className="mt-4">

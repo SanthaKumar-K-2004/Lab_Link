@@ -1,5 +1,4 @@
 import {
-  AreaChart,
   Area,
   XAxis,
   YAxis,
@@ -13,7 +12,6 @@ import {
   Bar,
   ComposedChart,
   Line,
-  LineChart,
 } from "recharts";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
@@ -235,7 +233,7 @@ export function DashboardCharts({
                   </p>
                 </div>
               </CardTitle>
-              <Badge variant="outline" className={`text-xs ${trendPercentage >= 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800' : 'bg-red-50 text-red-600 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800'}`}>
+              <Badge variant="outline" className={`shrink-0 text-xs ${trendPercentage >= 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800' : 'bg-red-50 text-red-600 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800'}`}>
                 <ArrowUpRight className={`h-3 w-3 mr-1 ${trendPercentage < 0 ? 'rotate-180' : ''}`} />
                 {Math.abs(trendPercentage)}% vs last month
               </Badge>
@@ -244,7 +242,7 @@ export function DashboardCharts({
           <CardContent className="pt-2">
             {hasChartData(effectiveMonthlyTrends, ['requests', 'approved']) ? (
               <>
-                <div className="h-[280px] w-full">
+                <div className="h-[240px] sm:h-[280px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={effectiveMonthlyTrends} margin={{ top: 20, right: 20, left: -10, bottom: 10 }}>
                       <defs>
@@ -303,7 +301,7 @@ export function DashboardCharts({
                   </ResponsiveContainer>
                 </div>
                 {/* Legend */}
-                <div className="flex items-center justify-center gap-6 mt-2 pt-4 border-t border-gray-100 dark:border-gray-800">
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 mt-2 pt-4 border-t border-gray-100 dark:border-gray-800">
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full bg-blue-500 shadow-sm" />
                     <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Total Requests</span>
@@ -429,10 +427,10 @@ export function DashboardCharts({
               <>
                 <div className="h-[220px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={effectiveDailyUsage} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <ComposedChart data={effectiveDailyUsage} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <defs>
                         <linearGradient id="dailyGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#22c55e" stopOpacity={0.3} />
+                          <stop offset="0%" stopColor="#22c55e" stopOpacity={0.35} />
                           <stop offset="100%" stopColor="#22c55e" stopOpacity={0.05} />
                         </linearGradient>
                       </defs>
@@ -472,7 +470,7 @@ export function DashboardCharts({
                         name="Returns"
                         animationDuration={1000}
                       />
-                    </LineChart>
+                    </ComposedChart>
                   </ResponsiveContainer>
                 </div>
                 <div className="flex items-center justify-center gap-6 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
@@ -506,7 +504,7 @@ export function DashboardCharts({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {hasChartData(effectiveStudentActivity, ['active', 'borrowed']) ? (
+            {hasChartData(effectiveStudentActivity, ['active', 'borrowed'], true) ? (
               <>
                 <div className="h-[220px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -680,7 +678,7 @@ export function DashboardCharts({
             </div>
           </CardHeader>
           <CardContent>
-            {effectiveMaintenanceTrends.length > 0 ? (
+            {hasChartData(effectiveMaintenanceTrends, ['completed', 'pending', 'inProgress'], true) ? (
               <>
                 <div className="h-[220px] w-full">
                   <ResponsiveContainer width="100%" height="100%">

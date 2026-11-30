@@ -128,7 +128,6 @@ function AdminStaffDashboardView({
             variant="primary"
             loading={stats.isLoading}
             link="/items"
-            trend={{ value: 12, isPositive: true }}
           />
           <StatsCard
             title="Available"
