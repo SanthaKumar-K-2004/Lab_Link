@@ -18,7 +18,7 @@ import {
   LayoutGrid,
   User,
 } from "lucide-react";
-import GradientASCII from "@/components/landing/GradientASCII";
+import Iridescence from "@/components/Iridescence";
 
 const features = [
   {
@@ -172,19 +172,24 @@ export default function Index() {
       </motion.nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-gradient-to-b from-[#f6f8ff] via-white to-[#eef5ff] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-        {/* Interactive GradientASCII Hero Background */}
+      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-slate-50 dark:bg-slate-950">
+        {/* React Bits Iridescence Interactive Shader Background */}
         <div
           className="absolute inset-0 z-0"
-          style={{ width: "100%", height: "100%", minHeight: "600px" }}
+          style={{ width: "100%", height: "100%", minHeight: "500px" }}
         >
-          <GradientASCII
-            colors={["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"]}
-            shape="horizon"
-            characters=" =+xX0S8#@"
-            cellSize={18}
-            density={0.8}
+          <Iridescence
+            color={[0.86, 0.92, 1.0]}
+            mouseReact={true}
+            clickSwirl={true}
+            amplitude={0.12}
+            speed={0.85}
+            saturation={0.9}
+            brightness={1.25}
+            contrast={0.95}
+            opacity={0.72}
           />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_52%_at_50%_48%,rgba(255,255,255,0.78),rgba(255,255,255,0.22)_72%,transparent_100%)] dark:bg-[radial-gradient(ellipse_62%_52%_at_50%_48%,rgba(2,6,23,0.78),rgba(2,6,23,0.3)_72%,transparent_100%)]" />
         </div>
 
         <motion.div
@@ -273,7 +278,7 @@ export default function Index() {
           >
             {/* Subtle inner gradient */}
             <div className="absolute inset-0 bg-gradient-to-b from-primary/5 to-transparent pointer-events-none" />
-            
+
             {stats.map((stat, i) => (
               <motion.div
                 key={stat.label}
@@ -373,7 +378,7 @@ export default function Index() {
                 <div className="absolute top-0 right-10 w-64 h-64 bg-cyan-400 rounded-full mix-blend-screen filter blur-[80px] animate-pulse" />
                 <div className="absolute bottom-0 left-10 w-72 h-72 bg-blue-500 rounded-full mix-blend-screen filter blur-[100px]" />
               </div>
-              
+
               <CardContent className="relative z-10 p-12 text-center md:p-20">
                 <h2 className="font-display text-4xl font-bold text-white md:text-5xl mb-6">
                   Ready to Modernize Your Lab?
@@ -399,7 +404,7 @@ export default function Index() {
                     </motion.div>
                   </Link>
                 </div>
-                
+
                 <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-sm text-blue-200/80 font-medium">
                   <span className="flex items-center gap-2">
                     <CheckCircle className="h-5 w-5 text-sky-400" /> Role-based access control

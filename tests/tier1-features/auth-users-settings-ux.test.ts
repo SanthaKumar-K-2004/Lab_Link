@@ -69,18 +69,16 @@ describe("Auth Confirmation, Role IDs, Settings, and Branding Regression Suite",
   });
 
   describe("4. Branding & Item Pages Quality Checks", () => {
-    it("Index and index.html use SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM with no dead # links and GradientASCII hero background", () => {
+    it("Index and index.html use SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM with no dead # links and Iridescence hero background", () => {
       const indexTsx = readSrc("src/pages/Index.tsx");
       const indexHtml = readSrc("index.html");
-      const gradientAscii = readSrc("src/components/landing/GradientASCII.tsx");
+      const iridescence = readSrc("src/components/Iridescence.jsx");
       expect(indexTsx).toContain("SMART DIGITAL LAB");
       expect(indexTsx).toContain("INVENTORY MANAGEMENT");
       expect(indexTsx).not.toContain('href="#"');
-      expect(indexTsx).toContain("<GradientASCII");
-      expect(indexTsx).toContain('shape="horizon"');
-      expect(indexTsx).toContain('"#1e3fd8"');
-      expect(gradientAscii).toContain("cellSize = 18");
-      expect(gradientAscii).toContain("density = 0.8");
+      expect(indexTsx).toContain("<Iridescence");
+      expect(iridescence).toContain("clickSwirl");
+      expect(iridescence).toContain("mouseReact");
       expect(indexHtml).toContain("SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM");
     });
 
