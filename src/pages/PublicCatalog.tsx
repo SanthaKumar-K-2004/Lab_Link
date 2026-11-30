@@ -726,22 +726,23 @@ export default function PublicCatalog() {
                       onClick={() => navigate(`/catalog/${item.id}`)}
                     >
                       {/* Image */}
-                      <div className="aspect-[4/3] bg-white dark:bg-muted/30 relative overflow-hidden border-b border-border/60 p-2">
+                      <div className="aspect-[16/10] bg-muted relative overflow-hidden">
                         {item.image_url ? (
                           <img
                             src={item.image_url}
                             alt={item.name}
-                            className="w-full h-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-muted/40 rounded-lg">
+                          <div className="w-full h-full flex items-center justify-center bg-muted/60">
                             <FlaskConical className="h-10 w-10 text-muted-foreground/25" />
                           </div>
                         )}
+                        <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/25 to-transparent" />
                         {/* Status badge */}
                         <div className="absolute top-2.5 right-2.5">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-sm ${ss.bg} ${ss.text}`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium backdrop-blur-md shadow-sm ${ss.bg} ${ss.text}`}
                           >
                             {ss.label}
                           </span>
@@ -749,27 +750,27 @@ export default function PublicCatalog() {
                         {/* Borrowable tag */}
                         {item.is_borrowable && (
                           <div className="absolute top-2.5 left-2.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-primary text-primary-foreground shadow-sm">
-                              <HandHeart className="h-3 w-3" /> Borrow
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary/95 text-primary-foreground backdrop-blur-md shadow-sm">
+                              <HandHeart className="h-3 w-3" /> Borrowable
                             </span>
                           </div>
                         )}
                       </div>
 
                       {/* Content */}
-                      <CardContent className="p-3.5 sm:p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+                      <CardContent className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span className="text-[11px] font-mono text-muted-foreground truncate">
                               {item.item_code}
                             </span>
                             {item.department?.name && (
-                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground truncate max-w-[110px]">
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground truncate max-w-[115px]">
                                 {item.department.name}
                               </span>
                             )}
                           </div>
-                          <h3 className="font-semibold text-sm sm:text-base line-clamp-1 group-hover:text-primary transition-colors">
+                          <h3 className="font-medium text-sm sm:text-[15px] leading-snug line-clamp-1 group-hover:text-primary transition-colors">
                             {item.name}
                           </h3>
                           {item.brand && (
@@ -780,41 +781,19 @@ export default function PublicCatalog() {
                           )}
                         </div>
 
-                        <div className="space-y-2 pt-1 border-t border-border/50">
-                          <div className="flex items-center justify-between">
-                            <Badge
-                              variant="outline"
-                              className={`text-[10px] rounded-md border ${conditionColor(item.condition)}`}
-                            >
-                              {item.condition}
-                            </Badge>
-                            <span className="text-xs font-mono text-muted-foreground">
-                              Qty:{" "}
-                              <span className="text-foreground font-bold">
-                                {item.current_quantity}
-                              </span>
+                        <div className="flex items-center justify-between pt-2.5 border-t border-border/50">
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-normal rounded-full border ${conditionColor(item.condition)}`}
+                          >
+                            {item.condition}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            Qty{" "}
+                            <span className="font-mono font-semibold text-foreground">
+                              {item.current_quantity}
                             </span>
-                          </div>
-
-                          {(item.category?.name || (item.safety_level && safetyColor(item.safety_level))) && (
-                            <div className="flex items-center justify-between gap-1">
-                              {item.category?.name && (
-                                <span className="text-[11px] text-muted-foreground truncate">
-                                  {item.category.name}
-                                </span>
-                              )}
-                              {item.safety_level &&
-                                safetyColor(item.safety_level) && (
-                                  <Badge
-                                    variant="outline"
-                                    className={`text-[10px] rounded-md ${safetyColor(item.safety_level)}`}
-                                  >
-                                    <Shield className="h-3 w-3 mr-0.5" />{" "}
-                                    {item.safety_level}
-                                  </Badge>
-                                )}
-                            </div>
-                          )}
+                          </span>
                         </div>
                       </CardContent>
                     </Card>

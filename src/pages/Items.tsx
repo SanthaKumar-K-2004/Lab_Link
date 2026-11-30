@@ -827,42 +827,45 @@ export default function ItemsPage() {
             {paginatedItems.map((item) => (
               <Card
                 key={item.id}
-                className="border border-border bg-card hover:shadow-md hover:border-primary/40 transition-all overflow-hidden cursor-pointer group rounded-xl"
+                className="border border-border/70 bg-card hover:shadow-md hover:border-primary/40 transition-all overflow-hidden cursor-pointer group rounded-2xl flex flex-col"
                 onClick={() => navigate(`/items/${item.id}`)}
               >
-                <div className="aspect-[4/3] bg-white dark:bg-muted/30 relative overflow-hidden border-b border-border/60 p-2">
+                <div className="aspect-[16/10] bg-muted relative overflow-hidden">
                   {item.image_url ? (
                     <img
                       src={item.image_url}
                       alt={item.name}
-                      className="w-full h-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-muted/40 rounded-lg">
-                      <Package className="h-10 w-10 text-muted-foreground/40" />
+                    <div className="w-full h-full flex items-center justify-center bg-muted/60">
+                      <Package className="h-10 w-10 text-muted-foreground/35" />
                     </div>
                   )}
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-black/25 to-transparent" />
                   <div className="absolute top-2.5 right-2.5">
                     {getStatusBadge(item.status)}
                   </div>
                 </div>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-[11px] text-muted-foreground font-mono truncate">
-                      {item.item_code}
-                    </span>
-                    {item.department?.name && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground truncate max-w-[110px]">
-                        {item.department.name}
+                <CardContent className="p-4 flex-1 flex flex-col justify-between space-y-2.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-[11px] text-muted-foreground font-mono truncate">
+                        {item.item_code}
                       </span>
-                    )}
+                      {item.department?.name && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground truncate max-w-[115px]">
+                          {item.department.name}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-medium text-sm sm:text-[15px] leading-snug truncate group-hover:text-primary transition-colors">
+                      {item.name}
+                    </div>
                   </div>
-                  <div className="font-semibold mb-2 truncate group-hover:text-primary transition-colors">
-                    {item.name}
-                  </div>
-                  <div className="flex items-center justify-between text-sm pt-2 border-t border-border/50">
-                    <span className="text-xs font-mono text-muted-foreground">
-                      Qty: <span className="font-bold text-foreground">{item.current_quantity}</span>
+                  <div className="flex items-center justify-between text-xs pt-2.5 border-t border-border/50">
+                    <span className="text-muted-foreground">
+                      Qty <span className="font-mono font-semibold text-foreground">{item.current_quantity}</span>
                     </span>
                     {item.category && (
                       <Badge
@@ -871,7 +874,7 @@ export default function ItemsPage() {
                           backgroundColor: item.category.color_hex + "15",
                           color: item.category.color_hex,
                         }}
-                        className="text-[10px] rounded-md"
+                        className="text-[10px] font-normal rounded-full"
                       >
                         {item.category.name}
                       </Badge>

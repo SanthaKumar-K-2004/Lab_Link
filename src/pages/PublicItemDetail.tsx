@@ -352,7 +352,7 @@ export default function PublicItemDetail() {
   const sc = statusConfig[item.status] || statusConfig.available;
   const StatusIcon = sc.icon;
 
-  /* ---- Precision Spec Tile ---- */
+  /* ---- Clean Hairline Spec Row ---- */
   const InfoRow = ({
     icon: Icon,
     label,
@@ -365,16 +365,16 @@ export default function PublicItemDetail() {
     copyable?: string;
   }) =>
     value ? (
-      <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-border/80">
-        <div className="flex items-start gap-2.5 min-w-0">
-          <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground">
-            <Icon className="h-4 w-4" />
+      <div className="flex items-center justify-between gap-3 py-3 px-4 border-b border-border/50 last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex-shrink-0 w-7 h-7 rounded-md bg-muted/80 flex items-center justify-center text-muted-foreground">
+            <Icon className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-[11px] font-medium text-muted-foreground">
               {label}
             </p>
-            <p className="text-sm font-semibold text-foreground mt-0.5 break-words">
+            <p className="text-sm font-medium text-foreground truncate">
               {value}
             </p>
           </div>
@@ -383,7 +383,7 @@ export default function PublicItemDetail() {
           <button
             type="button"
             onClick={() => handleCopyText(label, copyable)}
-            className="text-muted-foreground hover:text-foreground p-1 rounded-md shrink-0"
+            className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors shrink-0"
             title={`Copy ${label}`}
           >
             {copiedKey === label ? (
@@ -402,16 +402,16 @@ export default function PublicItemDetail() {
       : item.current_quantity;
 
   return (
-    <div className="min-h-screen bg-slate-50/60 dark:bg-background">
+    <div className="min-h-screen bg-background">
       <Header />
 
-      <div className="max-w-6xl mx-auto px-4 lg:px-6 py-6 sm:py-8">
-        {/* Top bar: Breadcrumb + Share */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <nav className="flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="max-w-6xl mx-auto px-4 lg:px-6 py-6 sm:py-9">
+        {/* Top bar: Breadcrumb + Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
+          <nav className="flex items-center gap-2 text-xs sm:text-sm text-muted-foreground">
             <Link
               to="/catalog"
-              className="hover:text-foreground transition-colors font-medium"
+              className="hover:text-foreground transition-colors"
             >
               Catalog
             </Link>
@@ -427,16 +427,16 @@ export default function PublicItemDetail() {
                 <span>/</span>
               </>
             )}
-            <span className="text-foreground font-semibold truncate max-w-[200px] sm:max-w-xs">
+            <span className="text-foreground font-medium truncate max-w-[200px] sm:max-w-xs">
               {item.name}
             </span>
           </nav>
 
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="gap-1.5 rounded-lg"
+              className="gap-1.5 rounded-full text-muted-foreground hover:text-foreground"
               onClick={() => navigate("/catalog")}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -445,7 +445,7 @@ export default function PublicItemDetail() {
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5 rounded-lg"
+              className="gap-1.5 rounded-full"
               onClick={handleShareItem}
             >
               <Share2 className="h-3.5 w-3.5" />
@@ -454,28 +454,33 @@ export default function PublicItemDetail() {
           </div>
         </div>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-          {/* ---- Left: Hardware Stage Image Gallery (5 cols) ---- */}
-          <div className="lg:col-span-5 space-y-4">
+        {/* Main Asymmetric 2-Column Showcase */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* ---- Left: Sticky Edge-to-Edge Image Stage (5 cols) ---- */}
+          <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-3.5">
             <div className="relative group">
               <div
-                className="aspect-square w-full rounded-2xl bg-white dark:bg-card overflow-hidden cursor-zoom-in border border-border shadow-sm p-3 sm:p-4 flex items-center justify-center"
+                className="aspect-[4/3] w-full rounded-2xl bg-muted/60 overflow-hidden cursor-zoom-in border border-border/60 shadow-sm"
                 onClick={() => selectedImage && setImageZoomOpen(true)}
               >
                 {selectedImage ? (
                   <img
                     src={selectedImage}
                     alt={item.name}
-                    className="w-full h-full object-contain rounded-xl transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground/30 bg-muted/40 rounded-xl">
-                    <FlaskConical className="h-20 w-20 mb-3" />
-                    <span className="text-sm font-medium">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground/30">
+                    <FlaskConical className="h-16 w-16 mb-2.5" />
+                    <span className="text-xs font-medium">
                       No Photograph Available
                     </span>
                   </div>
+                )}
+
+                {/* Subtle bottom gradient when controls present */}
+                {selectedImage && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 )}
 
                 {/* Nav arrows */}
@@ -487,9 +492,9 @@ export default function PublicItemDetail() {
                         e.stopPropagation();
                         handlePrev();
                       }}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-slate-900"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/70"
                     >
-                      <ChevronLeft className="h-5 w-5" />
+                      <ChevronLeft className="h-4 w-4" />
                     </button>
                     <button
                       title="Next image"
@@ -497,24 +502,24 @@ export default function PublicItemDetail() {
                         e.stopPropagation();
                         handleNext();
                       }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 backdrop-blur-sm text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/60"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/70"
                     >
-                      <ChevronRight className="h-5 w-5" />
+                      <ChevronRight className="h-4 w-4" />
                     </button>
                   </>
                 )}
 
                 {/* Counter */}
                 {allImages.length > 1 && (
-                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-xs font-medium">
+                  <div className="absolute bottom-3 left-3 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white text-[11px] font-medium">
                     {currentImageIndex + 1} / {allImages.length}
                   </div>
                 )}
 
                 {/* Zoom hint */}
                 {selectedImage && (
-                  <div className="absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/40 backdrop-blur-sm text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
-                    <ExternalLink className="h-3 w-3" /> Click to zoom
+                  <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-white text-[11px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                    <ExternalLink className="h-3 w-3" /> Expand
                   </div>
                 )}
               </div>
@@ -522,15 +527,15 @@ export default function PublicItemDetail() {
 
             {/* Thumbnails */}
             {allImages.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto pb-2">
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
                 {allImages.map((url, i) => (
                   <button
                     key={i}
                     onClick={() => handleImageSelect(url, i)}
-                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
+                    className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border transition-all ${
                       currentImageIndex === i
-                        ? "border-primary ring-2 ring-primary/30"
-                        : "border-border/50 hover:border-primary/50"
+                        ? "border-primary ring-2 ring-primary/25 opacity-100"
+                        : "border-border/60 opacity-70 hover:opacity-100"
                     }`}
                   >
                     <img
@@ -542,27 +547,35 @@ export default function PublicItemDetail() {
                 ))}
               </div>
             )}
+
+            {/* Quick Location Strip below image */}
+            {getLocation() && (
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border/50 text-xs text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="truncate">{getLocation()}</span>
+              </div>
+            )}
           </div>
 
-          {/* ---- Right: Item Details & Actions (7 cols) ---- */}
+          {/* ---- Right: Editorial Details & Clean Surfaces (7 cols) ---- */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Header Block */}
-            <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-sm space-y-3">
+            {/* Unboxed Clean Header */}
+            <div className="space-y-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${sc.color}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${sc.color}`}
                 >
-                  <StatusIcon className="h-3.5 w-3.5" />
+                  <StatusIcon className="h-3 w-3" />
                   {sc.label}
                 </span>
                 <Badge
                   variant="outline"
-                  className={`capitalize rounded-md ${conditionColors[item.condition] || ""}`}
+                  className={`capitalize rounded-full font-normal ${conditionColors[item.condition] || ""}`}
                 >
-                  Condition: {item.condition}
+                  {item.condition} condition
                 </Badge>
                 {item.department?.name && (
-                  <Badge variant="secondary" className="rounded-md gap-1">
+                  <Badge variant="secondary" className="rounded-full font-normal gap-1">
                     <Building2 className="h-3 w-3" />
                     {item.department.name}
                   </Badge>
@@ -570,22 +583,22 @@ export default function PublicItemDetail() {
                 {item.safety_level && safetyColors[item.safety_level] && (
                   <Badge
                     variant="outline"
-                    className={`rounded-md ${safetyColors[item.safety_level]} gap-1`}
+                    className={`rounded-full font-normal ${safetyColors[item.safety_level]} gap-1`}
                   >
                     <Shield className="h-3 w-3" /> {item.safety_level}
                   </Badge>
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground leading-tight">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-snug">
                 {item.name}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
                 <button
                   type="button"
                   onClick={() => handleCopyText("Item Code", item.item_code)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/60 px-2.5 py-1 text-xs font-mono font-semibold text-foreground hover:bg-muted transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 font-mono text-foreground hover:bg-muted transition-colors"
                   title="Copy Item Code"
                 >
                   <span>{item.item_code}</span>
@@ -596,7 +609,7 @@ export default function PublicItemDetail() {
                   )}
                 </button>
                 {item.brand && (
-                  <span className="text-xs text-muted-foreground">
+                  <span>
                     {item.brand}
                     {item.model_number ? ` · ${item.model_number}` : ""}
                   </span>
@@ -604,112 +617,98 @@ export default function PublicItemDetail() {
               </div>
             </div>
 
-            {/* Description */}
+            {/* Clean Editorial Description */}
             {item.description && (
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-2">
-                  <Info className="h-3.5 w-3.5 text-primary" /> Instrument Overview
-                </h3>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-line">
-                  {item.description}
-                </p>
-              </div>
+              <p className="text-sm sm:text-[15px] text-muted-foreground leading-relaxed whitespace-pre-line">
+                {item.description}
+              </p>
             )}
 
-            {/* Availability & Borrowability Readout */}
-            <Card className="border-border shadow-sm overflow-hidden rounded-2xl">
-              <CardContent className="p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-foreground flex items-center gap-2">
-                    <Package className="h-4 w-4 text-primary" /> Stock &amp; Borrow Allocation
-                  </h3>
-                  <span className="text-xs font-mono text-muted-foreground uppercase">
-                    Unit: {item.unit || "pcs"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-xl border border-border bg-muted/40 p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      In Stock
-                    </p>
-                    <p className="font-mono text-2xl font-bold text-foreground mt-0.5">
-                      {item.current_quantity}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/40 p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Max Borrow
-                    </p>
-                    <p className="font-mono text-2xl font-bold text-primary mt-0.5">
-                      {item.is_borrowable ? maxBorrowable : 0}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/40 p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Min Reserve
-                    </p>
-                    <p className="font-mono text-2xl font-bold text-foreground mt-0.5">
-                      {item.reorder_threshold ?? item.minimum_quantity ?? 0}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Clean Solid Stock Bar */}
+            {/* Availability & Borrow Bar Surface */}
+            <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
+              <div className="flex items-baseline justify-between gap-4">
                 <div>
-                  <div className="h-2 bg-muted rounded-full overflow-hidden">
-                    <div
-                      ref={progressRef}
-                      className="h-full rounded-full transition-all"
-                    />
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Live Stock Availability
+                  </p>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="font-mono text-2xl font-semibold text-foreground">
+                      {item.current_quantity}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {item.unit || "pcs"} available
+                    </span>
                   </div>
-                  {item.is_borrowable && item.current_quantity > 1 && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Students may request up to 50% of available stock ({maxBorrowable} {item.unit || "pcs"}) per request.
+                </div>
+                <div className="text-right">
+                  {item.is_borrowable ? (
+                    <>
+                      <p className="text-xs text-muted-foreground">Max per request</p>
+                      <p className="font-mono text-sm font-medium text-primary mt-0.5">
+                        {maxBorrowable} {item.unit || "pcs"}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">Min reserve</p>
+                      <p className="font-mono text-sm font-medium text-foreground mt-0.5">
+                        {item.reorder_threshold ?? item.minimum_quantity ?? 0}{" "}
+                        {item.unit || "pcs"}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  ref={progressRef}
+                  className="h-full rounded-full transition-all"
+                />
+              </div>
+
+              {item.is_borrowable ? (
+                <div className="pt-1 space-y-2">
+                  <Button
+                    size="lg"
+                    className="w-full gap-2 h-11 text-sm font-medium rounded-xl"
+                    disabled={
+                      item.status !== "available" || item.current_quantity <= 0
+                    }
+                    onClick={handleBorrowClick}
+                  >
+                    {user ? (
+                      <>
+                        <HandHeart className="h-4 w-4" /> Request to Borrow
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="h-4 w-4" /> Sign In to Borrow
+                      </>
+                    )}
+                  </Button>
+                  {item.current_quantity > 1 && (
+                    <p className="text-[11px] text-center text-muted-foreground">
+                      Borrow requests are capped at 50% of current stock ({maxBorrowable}{" "}
+                      {item.unit || "pcs"}).
                     </p>
                   )}
                 </div>
-              </CardContent>
-            </Card>
-
-            {/* Primary Borrow Action */}
-            {item.is_borrowable ? (
-              <Button
-                size="lg"
-                className="w-full gap-2.5 h-12 text-base font-semibold rounded-xl"
-                disabled={
-                  item.status !== "available" || item.current_quantity <= 0
-                }
-                onClick={handleBorrowClick}
-              >
-                {user ? (
-                  <>
-                    <HandHeart className="h-5 w-5" /> Request to Borrow
-                  </>
-                ) : (
-                  <>
-                    <LogIn className="h-5 w-5" /> Sign In to Borrow
-                  </>
-                )}
-              </Button>
-            ) : (
-              <div className="p-4 rounded-xl bg-muted/60 border border-border text-center">
-                <p className="text-sm text-muted-foreground">
-                  This item is{" "}
-                  <span className="font-semibold text-foreground">
-                    restricted to in-lab use
-                  </span>{" "}
-                  and cannot be borrowed externally.
+              ) : (
+                <p className="text-xs text-muted-foreground pt-1 border-t border-border/50">
+                  Restricted to supervised in-lab use only; external borrowing is disabled for this asset.
                 </p>
-              </div>
-            )}
+              )}
+            </div>
 
-            {/* Technical Specifications Grid */}
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Technical Specifications &amp; Location
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Unified Specification Sheet */}
+            <div className="rounded-2xl border border-border/70 bg-card overflow-hidden">
+              <div className="px-4 py-3 border-b border-border/60 bg-muted/25">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Specifications &amp; Custody Details
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-border/50">
                 <InfoRow
                   icon={Tag}
                   label="Category"
@@ -739,7 +738,7 @@ export default function PublicItemDetail() {
                   copyable={item.serial_number || undefined}
                 />
                 <InfoRow icon={Ruler} label="Unit of Measure" value={item.unit} />
-                <InfoRow icon={MapPin} label="Lab / Cabinet" value={getLocation()} />
+                <InfoRow icon={MapPin} label="Lab / Storage" value={getLocation()} />
                 <InfoRow
                   icon={Calendar}
                   label="Purchase Date"
@@ -769,16 +768,16 @@ export default function PublicItemDetail() {
 
         {/* ---- Related Items ---- */}
         {relatedItems.length > 0 && (
-          <div className="mt-16">
-            <h2 className="text-xl font-bold mb-6">Related Items</h2>
+          <div className="mt-14 pt-10 border-t border-border/60">
+            <h2 className="text-lg font-semibold tracking-tight mb-5">Related Instruments</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
               {relatedItems.map((rel) => (
                 <Card
                   key={rel.id}
-                  className="group hover:shadow-lg transition-all cursor-pointer border-border/50 hover:border-primary/30 overflow-hidden rounded-xl"
+                  className="group hover:shadow-md transition-all cursor-pointer border-border/70 hover:border-primary/40 overflow-hidden rounded-xl"
                   onClick={() => navigate(`/catalog/${rel.id}`)}
                 >
-                  <div className="aspect-square bg-muted relative overflow-hidden">
+                  <div className="aspect-[4/3] bg-muted relative overflow-hidden">
                     {rel.image_url ? (
                       <img
                         src={rel.image_url}
@@ -787,33 +786,33 @@ export default function PublicItemDetail() {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
-                        <FlaskConical className="h-10 w-10 text-muted-foreground/20" />
+                        <FlaskConical className="h-8 w-8 text-muted-foreground/25" />
                       </div>
                     )}
                     {rel.is_borrowable && (
                       <div className="absolute top-2 left-2">
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500 text-white">
+                        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary text-primary-foreground shadow-sm">
                           <HandHeart className="h-2.5 w-2.5" /> Borrow
                         </span>
                       </div>
                     )}
                   </div>
                   <CardContent className="p-3">
-                    <h3 className="font-semibold text-sm truncate group-hover:text-primary transition-colors">
+                    <h3 className="font-medium text-sm truncate group-hover:text-primary transition-colors">
                       {rel.name}
                     </h3>
-                    <p className="text-xs text-muted-foreground font-mono">
+                    <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                       {rel.item_code}
                     </p>
                     <div className="flex items-center justify-between mt-2">
                       <Badge
                         variant="outline"
-                        className={`text-[10px] ${conditionColors[rel.condition] || ""}`}
+                        className={`text-[10px] font-normal rounded-full ${conditionColors[rel.condition] || ""}`}
                       >
                         {rel.condition}
                       </Badge>
-                      <span className="text-xs font-medium">
-                        Qty: {rel.current_quantity}
+                      <span className="text-xs font-mono text-muted-foreground">
+                        Qty {rel.current_quantity}
                       </span>
                     </div>
                   </CardContent>

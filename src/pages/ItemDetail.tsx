@@ -266,43 +266,6 @@ function ConditionBadge({ condition }: { condition: string }) {
   );
 }
 
-// Info Card Component - Modern Glass Design
-function InfoCard({
-  icon: Icon,
-  label,
-  value,
-  className = "",
-  valueClassName = "",
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: React.ReactNode;
-  className?: string;
-  valueClassName?: string;
-}) {
-  return (
-    <div
-      className={`group relative p-4 rounded-xl bg-card border border-border/50 hover:border-primary/30 hover:shadow-lg transition-all duration-300 ${className}`}
-    >
-      <div className="flex items-start gap-3">
-        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-          <Icon className="h-4 w-4 text-primary" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-muted-foreground mb-0.5">
-            {label}
-          </p>
-          <p
-            className={`text-sm font-semibold text-foreground truncate ${valueClassName}`}
-          >
-            {value || <span className="text-muted-foreground/50">—</span>}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // Image Gallery Component
 function ImageGallery({
   mainImage,
@@ -353,14 +316,14 @@ function ImageGallery({
       {/* Main Image Container */}
       <div className="relative group">
         <div
-          className="aspect-square w-full rounded-2xl bg-white dark:bg-card overflow-hidden cursor-zoom-in border border-border shadow-sm p-3 flex items-center justify-center"
+          className="aspect-[4/3] w-full rounded-2xl bg-muted/60 overflow-hidden cursor-zoom-in border border-border/60 shadow-sm"
           onClick={() => selectedImage && onImageClick(selectedImage)}
         >
           {selectedImage ? (
             <img
               src={selectedImage}
               alt={itemName}
-              className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground/40">
@@ -1128,74 +1091,88 @@ export default function ItemDetailPage() {
             </div>
 
             {/* Title Section - Desktop */}
-            <div className="hidden lg:block p-6 rounded-2xl bg-card border border-border shadow-sm">
-              <h1 className="text-3xl font-extrabold tracking-tight text-foreground mb-2.5">
-                {item.name}
-              </h1>
-              <div className="flex items-center gap-3 flex-wrap">
-                <span className="text-xs font-semibold text-foreground font-mono bg-muted px-2.5 py-1 rounded-md border border-border">
-                  {item.item_code}
-                </span>
+            <div className="hidden lg:block space-y-2.5 pb-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {item.category && (
-                  <Badge variant="secondary" className="gap-1 rounded-md">
+                  <Badge variant="secondary" className="gap-1 rounded-full font-normal">
                     <Tag className="h-3 w-3" />
                     {item.category.name}
                   </Badge>
                 )}
                 {item.department && (
-                  <Badge variant="outline" className="gap-1 rounded-md">
+                  <Badge variant="outline" className="gap-1 rounded-full font-normal">
                     <Building2 className="h-3 w-3" />
                     {item.department.name}
                   </Badge>
                 )}
               </div>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-snug">
+                {item.name}
+              </h1>
+              <span className="inline-block text-xs font-mono text-muted-foreground bg-muted/70 px-2.5 py-0.5 rounded-full border border-border/60">
+                {item.item_code}
+              </span>
             </div>
 
-            {/* Quick Info Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <InfoCard
-                icon={Hash}
-                label="Serial Number"
-                value={item.serial_number}
-              />
-              <InfoCard
-                icon={Tag}
-                label="Category"
-                value={item.category?.name}
-              />
-              <InfoCard
-                icon={Building2}
-                label="Department"
-                value={item.department?.name}
-              />
-              <InfoCard icon={MapPin} label="Location" value={getLocation()} />
-              <InfoCard
-                icon={Layers}
-                label="Quantity"
-                value={`${item.current_quantity || 0} ${item.unit || "pcs"}`}
-              />
-              <InfoCard
-                icon={Shield}
-                label="Condition"
-                value={<ConditionBadge condition={item.condition} />}
-              />
+            {/* Unified Clean Specification Strip */}
+            <div className="rounded-2xl border border-border/70 bg-card overflow-hidden">
+              <div className="grid grid-cols-2 sm:grid-cols-3 divide-y divide-x divide-border/50">
+                <div className="p-3.5">
+                  <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Hash className="h-3 w-3" /> Serial No.
+                  </p>
+                  <p className="text-sm font-medium text-foreground mt-1 truncate">
+                    {item.serial_number || "—"}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Layers className="h-3 w-3" /> Stock Quantity
+                  </p>
+                  <p className="text-sm font-mono font-semibold text-foreground mt-1">
+                    {item.current_quantity || 0} {item.unit || "pcs"}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Shield className="h-3 w-3" /> Condition
+                  </p>
+                  <div className="mt-1">
+                    <ConditionBadge condition={item.condition} />
+                  </div>
+                </div>
+                <div className="p-3.5">
+                  <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Tag className="h-3 w-3" /> Category
+                  </p>
+                  <p className="text-sm font-medium text-foreground mt-1 truncate">
+                    {item.category?.name || "—"}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Building2 className="h-3 w-3" /> Department
+                  </p>
+                  <p className="text-sm font-medium text-foreground mt-1 truncate">
+                    {item.department?.name || "—"}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                    <MapPin className="h-3 w-3" /> Location
+                  </p>
+                  <p className="text-sm font-medium text-foreground mt-1 truncate">
+                    {getLocation() || "—"}
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Description */}
             {item.description && (
-              <Card className="border-border/50">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-primary" />
-                    Description
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {item.description}
-                  </p>
-                </CardContent>
-              </Card>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {item.description}
+              </p>
             )}
 
             {/* Tabs for Additional Info */}
