@@ -207,31 +207,39 @@ export default function Index() {
       </motion.nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-[90vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-slate-50 dark:bg-slate-950">
-        {/* React Bits Iridescence Shader - Tuned Cool Ice-Azure Palette (Minimal Rose) */}
+      <section className="relative min-h-[90vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-sky-50 dark:bg-slate-950">
+        {/* React Bits Iridescence Shader - Vivid Blue & Sky-Blue Palette */}
         <div
           className="absolute inset-0 z-0"
           style={{ width: "100%", height: "100%", minHeight: "500px" }}
         >
           <Iridescence
-            color={[0.38, 0.7, 0.98]}
+            color={[0.16, 0.62, 1.0]}
             mouseReact={true}
             clickSwirl={true}
-            amplitude={0.1}
-            speed={0.7}
-            hueShift={-0.25}
-            saturation={0.48}
-            brightness={1.15}
-            contrast={0.86}
-            opacity={0.44}
+            amplitude={0.14}
+            speed={0.9}
+            scale={1.15}
+            hueShift={0}
+            saturation={1.2}
+            brightness={1.28}
+            contrast={1.12}
+            opacity={0.88}
           />
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_66%_54%_at_50%_48%,rgba(248,250,252,0.84),rgba(248,250,252,0.38)_72%,transparent_100%)] dark:bg-[radial-gradient(ellipse_66%_54%_at_50%_48%,rgba(2,6,23,0.84),rgba(2,6,23,0.38)_72%,transparent_100%)]" />
+          {/* Subtle top/bottom vignette blending cleanly into navbar & stats strip */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/75 to-transparent dark:from-slate-950/80" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background/85 to-transparent" />
         </div>
 
         <motion.div
           style={{ y: heroY, opacity: heroOpacity }}
           className="container mx-auto px-4 text-center relative z-10 flex flex-col items-center justify-center max-w-4xl"
         >
+          {/* Soft feathered legibility cushion strictly behind text so animation stays vibrant around it */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-6 -inset-y-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.92)_52%,rgba(240,249,255,0.62)_78%,transparent_100%)] dark:bg-[radial-gradient(closest-side,rgba(2,6,23,0.9)_52%,rgba(2,6,23,0.58)_78%,transparent_100%)]"
+          />
           {/* Precision Engineering Headline */}
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
