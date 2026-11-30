@@ -38,7 +38,8 @@ import {
   Shield,
   Eye,
   X,
-  Sparkles,
+  ArrowRight,
+  Compass,
 } from "lucide-react";
 
 /* ---------- types ---------- */
@@ -433,40 +434,40 @@ export default function PublicCatalog() {
   /* ============================================================= */
   return (
     <div className="min-h-screen bg-background">
-      {/* ---- Sticky Header ---- */}
-      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="max-w-[1600px] mx-auto flex items-center gap-4 h-16 px-4 lg:px-6">
+      {/* ---- Unified Clean Sticky Header ---- */}
+      <header className="sticky top-0 z-50 border-b border-border/70 bg-background/90 backdrop-blur-md">
+        <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-3 sm:gap-5 h-16 px-4 lg:px-6">
           {/* Logo */}
           <Link
             to="/"
             className="flex items-center gap-2.5 flex-shrink-0 group"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border border-border">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden bg-white border border-border/70 shadow-xs">
               <img
                 src="/lablink-logo.jpg"
                 alt="LabLink"
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="flex flex-col">
-              <span className="font-display text-lg font-bold text-foreground leading-tight">
+            <div className="flex flex-col leading-none">
+              <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-foreground">
                 LabLink
               </span>
-              <span className="text-[9px] text-primary -mt-0.5 tracking-widest font-semibold uppercase">
-                CATALOG
+              <span className="text-[9px] text-primary tracking-[0.18em] font-medium uppercase mt-0.5">
+                Catalog
               </span>
             </div>
           </Link>
 
           {/* Search Bar */}
-          <div className="flex-1 max-w-2xl relative">
+          <div className="flex-1 max-w-xl relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               type="search"
-              placeholder="Search equipment, chemicals, tools..."
+              placeholder="Search instruments, model no., or department..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 h-10 bg-muted/50 border-border/50 focus:bg-background transition-colors rounded-xl"
+              className="pl-10 pr-8 h-9 sm:h-10 bg-muted/50 border-border/60 focus-visible:bg-background transition-colors rounded-full text-sm"
             />
             {search && (
               <button
@@ -474,33 +475,39 @@ export default function PublicCatalog() {
                 title="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
           {/* Actions */}
           <div className="flex items-center gap-2 flex-shrink-0">
+            <Link to="/" className="hidden md:inline-flex">
+              <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground hover:text-foreground">
+                Home
+              </Button>
+            </Link>
             {user ? (
               <Link to="/dashboard">
-                <Button variant="default" size="sm" className="gap-2">
-                  <Package className="h-4 w-4" /> Dashboard
+                <Button variant="default" size="sm" className="gap-1.5 rounded-full px-4">
+                  <Package className="h-3.5 w-3.5" /> Dashboard
                 </Button>
               </Link>
             ) : (
               <>
-                <Link to="/auth">
+                <Link to="/auth" className="hidden sm:inline-flex">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="gap-1.5 hidden sm:flex"
+                    className="gap-1.5 rounded-full"
                   >
-                    <LogIn className="h-4 w-4" /> Sign In
+                    <LogIn className="h-3.5 w-3.5" /> Sign In
                   </Button>
                 </Link>
                 <Link to="/auth">
-                  <Button variant="default" size="sm" className="gap-1.5">
-                    <Sparkles className="h-4 w-4" /> Get Started
+                  <Button variant="default" size="sm" className="gap-1.5 rounded-full px-4">
+                    Get Started
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
               </>
@@ -510,22 +517,84 @@ export default function PublicCatalog() {
       </header>
 
       {/* ---- Main Content ---- */}
-      <div className="max-w-[1600px] mx-auto px-4 lg:px-6 py-6">
+      <div className="max-w-[1600px] mx-auto px-4 lg:px-6 py-6 sm:py-8">
+        {/* Collection Intro & 1-Click Quick Category Strip */}
+        <div className="mb-6 pb-5 border-b border-border/60 flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary mb-1">
+                <Compass className="h-3.5 w-3.5" />
+                Live Laboratory Inventory
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+                Equipment &amp; Instrument Catalog
+              </h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                Explore {items.length} cataloged instruments across {departments.length} departments.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 self-start sm:self-end">
+              <button
+                type="button"
+                onClick={() => setBorrowableOnly(!borrowableOnly)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                  borrowableOnly
+                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                    : "bg-card text-muted-foreground border-border/70 hover:text-foreground hover:border-border"
+                }`}
+              >
+                <HandHeart className="h-3.5 w-3.5" />
+                Borrowable Only
+              </button>
+            </div>
+          </div>
+
+          {categories.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setCatFilter("all")}
+                className={`px-3.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${
+                  catFilter === "all"
+                    ? "bg-foreground text-background border-foreground"
+                    : "bg-muted/40 text-muted-foreground border-border/60 hover:text-foreground"
+                }`}
+              >
+                All Categories
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCatFilter(catFilter === cat.id ? "all" : cat.id)}
+                  className={`px-3.5 py-1 rounded-full text-xs font-medium whitespace-nowrap border transition-colors ${
+                    catFilter === cat.id
+                      ? "bg-foreground text-background border-foreground"
+                      : "bg-muted/40 text-muted-foreground border-border/60 hover:text-foreground"
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="flex gap-6">
           {/* ---- Desktop Sidebar Filters ---- */}
           <aside className="hidden lg:block w-64 flex-shrink-0">
             <div className="sticky top-24 space-y-2">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <SlidersHorizontal className="h-5 w-5 text-primary" /> Filters
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-primary" /> Refine Results
                 </h3>
                 {activeFilterCount > 0 && (
-                  <Badge variant="secondary" className="text-xs">
+                  <Badge variant="secondary" className="text-xs rounded-full">
                     {activeFilterCount}
                   </Badge>
                 )}
               </div>
-              <div className="p-4 rounded-2xl border border-border/50 bg-card shadow-sm">
+              <div className="p-4 rounded-2xl border border-border/70 bg-card">
                 <FilterPanel />
               </div>
             </div>

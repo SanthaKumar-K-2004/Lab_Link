@@ -25,11 +25,17 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertCircle,
+  QrCode,
+  ClipboardCheck,
+  Layers,
+  ArrowLeft,
+  Compass,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { emitSync, subscribeSync } from "@/lib/realtimeSync";
+import Iridescence from "@/components/Iridescence";
 import { z } from "zod";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -959,154 +965,279 @@ export default function Auth() {
     }
   };
 
+  const passwordStrength = (() => {
+    const p = formData.password;
+    if (!p) return 0;
+    let score = 0;
+    if (p.length >= 8) score++;
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p)) score++;
+    if (/[0-9]/.test(p)) score++;
+    if (/[^A-Za-z0-9]/.test(p)) score++;
+    return score;
+  })();
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <div className="relative h-16 w-16">
-            <div className="absolute inset-0 rounded-xl border-4 border-primary/20"></div>
-            <div className="absolute inset-0 rounded-xl border-4 border-primary border-t-transparent animate-spin"></div>
+          <div className="relative h-12 w-12">
+            <div className="absolute inset-0 rounded-full border-2 border-primary/20"></div>
+            <div className="absolute inset-0 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
           </div>
-          <p className="text-muted-foreground animate-pulse font-medium">Loading LabLink...</p>
+          <p className="text-sm text-muted-foreground font-medium">Initializing workspace...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex overflow-hidden">
-      {/* Left Panel - Precision Hardware Branding (Non-AI Clean Architecture) */}
-      <div className="hidden lg:flex w-1/2 relative flex-col justify-between p-12 overflow-hidden bg-slate-950 text-slate-50 border-r border-slate-800/80">
-        <div className="absolute inset-0 -z-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.07)_1px,transparent_1px)] bg-[size:36px_36px]" />
+    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row">
+      {/* Left Panel - Interactive Animated Blueprint Showcase */}
+      <div className="hidden lg:flex lg:w-[46%] relative flex-col justify-between p-10 xl:p-14 overflow-hidden bg-[#09111F] text-slate-50 border-r border-slate-800/70">
+        {/* Subtle Cool Shader Depth (No Pink/Neon Slop) */}
+        <div className="absolute inset-0 z-0 opacity-35">
+          <Iridescence
+            color={[0.32, 0.62, 0.96]}
+            hueShift={-0.24}
+            saturation={0.45}
+            brightness={0.78}
+            contrast={0.9}
+            speed={0.5}
+            mouseReact={true}
+            clickSwirl={true}
+            opacity={0.75}
+          />
+        </div>
+        <div className="absolute inset-0 z-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.06)_1px,transparent_1px)] bg-[size:36px_36px]" />
+        <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#09111F]/70 via-[#09111F]/40 to-[#09111F]/90" />
 
-        <div className="relative z-10">
-          <Link to="/" className="flex items-center gap-3 w-fit">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden bg-white border border-slate-700/60 shadow-sm">
+        {/* Header Logo */}
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className="relative z-10 flex items-center justify-between"
+        >
+          <Link to="/" className="flex items-center gap-3 w-fit group">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden bg-white border border-white/15 shadow-sm transition-transform duration-300 group-hover:scale-105">
               <img
                 src="/lablink-logo.jpg"
                 alt="LabLink"
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="flex flex-col">
-              <span className="font-display text-2xl font-bold tracking-tight text-white">
+            <div className="flex flex-col leading-none">
+              <span className="font-display text-xl font-semibold tracking-tight text-white">
                 LabLink
               </span>
-              <span className="text-[10px] text-sky-400 tracking-[0.2em] font-semibold uppercase">
-                LAB SMART
+              <span className="text-[10px] text-sky-400 tracking-[0.2em] font-medium uppercase mt-0.5">
+                Lab Smart
               </span>
             </div>
           </Link>
+
+          <Link
+            to="/catalog"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-full backdrop-blur-sm transition-colors"
+          >
+            <Compass className="h-3.5 w-3.5 text-sky-400" />
+            Catalog
+          </Link>
+        </motion.div>
+
+        {/* Main Copy + Interactive Workflow Sequence */}
+        <div className="space-y-8 relative z-10 max-w-lg my-auto py-8">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="space-y-4"
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-500/10 px-3 py-1 text-[11px] font-medium text-sky-300">
+              <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
+              Role-Based Laboratory Custody
+            </div>
+            <h1 className="font-display text-3xl xl:text-4xl font-semibold leading-[1.15] tracking-tight text-white">
+              SMART DIGITAL LAB
+              <span className="block text-sky-400 mt-1">
+                INVENTORY MANAGEMENT SYSTEM
+              </span>
+            </h1>
+            <p className="text-sm xl:text-base text-slate-300/90 leading-relaxed">
+              Sign in or register with your institutional ID to request instruments,
+              approve lab checkouts, and track live stock across departments.
+            </p>
+          </motion.div>
+
+          {/* Animated Staggered Real Workflow Items */}
+          <div className="space-y-3">
+            {[
+              {
+                icon: QrCode,
+                title: "QR Serialized Asset Tracking",
+                desc: "Scan equipment labels for live availability, specs, and unit history.",
+                delay: 0.2,
+              },
+              {
+                icon: ClipboardCheck,
+                title: "Instant Borrow & Return Approvals",
+                desc: "Realtime notifications sync requests between students, staff, and technicians.",
+                delay: 0.3,
+              },
+              {
+                icon: Layers,
+                title: "Department-Level Governance",
+                desc: "Separate controls for Admin, Staff, Technician, and Student accounts.",
+                delay: 0.4,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <motion.div
+                  key={item.title}
+                  initial={{ opacity: 0, x: -16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.45, delay: item.delay }}
+                  whileHover={{ x: 4 }}
+                  className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-slate-900/55 backdrop-blur-md p-3.5 transition-colors hover:border-sky-400/30 hover:bg-slate-900/75"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-400">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-white">{item.title}</p>
+                    <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="space-y-8 relative z-10 max-w-xl">
-          <div className="inline-flex items-center gap-2 rounded-md border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs font-mono tracking-wider text-sky-300 uppercase">
-            <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
-            Institutional Asset Control
-          </div>
-          <h1 className="font-display text-4xl xl:text-5xl font-extrabold leading-[1.12] tracking-tight text-white">
-            SMART DIGITAL LAB
-            <span className="block text-sky-400 mt-1">
-              INVENTORY MANAGEMENT SYSTEM
-            </span>
-          </h1>
-          <p className="max-w-md text-base text-slate-300 leading-relaxed">
-            Real-time instrument custody, QR asset serialization, automated borrow
-            workflows, and department-level stock verification.
-          </p>
-          <div className="grid grid-cols-3 gap-4 pt-2">
-            <div className="rounded-xl bg-slate-900/90 p-4 border border-slate-800">
-              <p className="font-mono text-2xl font-bold text-white">2,450+</p>
-              <p className="text-xs font-medium text-slate-400 mt-1">
-                Tracked Assets
-              </p>
-            </div>
-            <div className="rounded-xl bg-slate-900/90 p-4 border border-slate-800">
-              <p className="font-mono text-2xl font-bold text-emerald-400">99.9%</p>
-              <p className="text-xs font-medium text-slate-400 mt-1">
-                Ledger Accuracy
-              </p>
-            </div>
-            <div className="rounded-xl bg-slate-900/90 p-4 border border-slate-800">
-              <p className="font-mono text-2xl font-bold text-sky-400">QR + OTP</p>
-              <p className="text-xs font-medium text-slate-400 mt-1">
-                Verified Custody
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative z-10 space-y-1.5 border-t border-slate-800/80 pt-6">
-          <p className="text-sm text-slate-400 font-medium">
-            © 2026 LabLink. Smart Digital Lab Inventory Management System.
-          </p>
-          <p className="text-xs text-slate-500">
-            Engineered by Alphax Heros
-          </p>
-        </div>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.5 }}
+          className="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-xs text-slate-400"
+        >
+          <span>© 2026 LabLink</span>
+          <span>Engineered by Alphax Heros</span>
+        </motion.div>
       </div>
 
-      {/* Right Panel - Auth Form */}
-      <div className="flex w-full items-center justify-center p-4 sm:p-6 lg:w-1/2 relative bg-slate-50 dark:bg-background overflow-y-auto">
-        <div className="w-full max-w-md my-auto">
-          <Card className="border border-border bg-card shadow-sm rounded-2xl overflow-hidden">
-            <div className="h-1 w-full bg-primary" />
+      {/* Right Panel - Clean Animated Workspace */}
+      <div className="flex-1 flex flex-col justify-between p-5 sm:p-8 lg:p-12 bg-slate-50/60 dark:bg-background overflow-y-auto">
+        {/* Top Utility Strip */}
+        <div className="w-full max-w-md mx-auto flex items-center justify-between mb-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Home
+          </Link>
+          <Link
+            to="/catalog"
+            className="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+          >
+            Browse Catalog
+          </Link>
+        </div>
 
-            <CardHeader className="space-y-1 text-center pt-8 pb-4 px-6 sm:px-8">
-              <div className="mb-4 flex flex-col items-center lg:hidden">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden bg-white border border-border shadow-sm">
-                  <img
-                    src="/lablink-logo.jpg"
-                    alt="LabLink"
-                    className="h-full w-full object-cover"
-                  />
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
+          className="w-full max-w-md mx-auto my-auto"
+        >
+          {/* Mobile Brand Header */}
+          <div className="mb-6 flex flex-col items-center lg:hidden">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl overflow-hidden bg-white border border-border shadow-xs">
+              <img
+                src="/lablink-logo.jpg"
+                alt="LabLink"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <span className="font-display text-lg font-semibold text-foreground mt-2">
+              LabLink
+            </span>
+          </div>
+
+          <Card className="border border-border/70 bg-card shadow-sm rounded-2xl overflow-hidden">
+            <CardHeader className="space-y-4 pt-7 pb-3 px-6 sm:px-8">
+              {/* Animated Segmented Auth Mode Toggle for Login / Register */}
+              {(mode === "login" || mode === "register") && (
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-muted/70 border border-border/50 relative">
+                  {(["login", "register"] as const).map((tab) => {
+                    const active = mode === tab;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => {
+                          setErrors({});
+                          setMode(tab);
+                        }}
+                        className={`relative z-10 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors ${
+                          active
+                            ? "text-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="authModePill"
+                            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                            className="absolute inset-0 rounded-lg bg-background shadow-xs border border-border/60 -z-10"
+                          />
+                        )}
+                        {tab === "login" ? "Sign In" : "Create Account"}
+                      </button>
+                    );
+                  })}
                 </div>
-                <span className="font-display text-xl font-bold text-foreground mt-2">
-                  LabLink
-                </span>
-                <span className="text-[10px] text-primary tracking-[0.18em] font-semibold uppercase">
-                  SMART DIGITAL LAB SYSTEM
-                </span>
-              </div>
+              )}
 
-              <div className="min-h-[4.25rem] flex flex-col items-center justify-center">
+              <div className="text-center">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={mode}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.15 }}
-                    className="w-full"
+                    transition={{ duration: 0.16 }}
                   >
-                    <CardTitle className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+                    <CardTitle className="font-display text-xl sm:text-2xl font-semibold tracking-tight">
                       {mode === "login"
-                        ? "Sign In"
+                        ? "Welcome back"
                         : mode === "verify"
                           ? "Verify Your Email"
                           : mode === "forgot_password"
-                            ? "Forgot Password"
+                            ? "Reset Password"
                             : mode === "reset_password"
                               ? "Set New Password"
-                              : "Create Account"}
+                              : "Student Registration"}
                     </CardTitle>
-                    <CardDescription className="text-sm mt-1.5">
+                    <CardDescription className="text-xs sm:text-sm mt-1">
                       {mode === "login"
-                        ? "Access your lab workspace and equipment requests"
+                        ? "Sign in with your institutional credentials"
                         : mode === "verify"
                           ? `Confirm via the link in ${pendingEmail || "your inbox"} or enter your 6-digit code`
                           : mode === "forgot_password"
                             ? "Enter your registered email to receive a reset link"
                             : mode === "reset_password"
                               ? "Choose a strong new password for your account"
-                              : "Register as a student to browse and borrow lab items"}
+                              : "Create your account to request lab equipment"}
                     </CardDescription>
                   </motion.div>
                 </AnimatePresence>
               </div>
             </CardHeader>
 
-            <CardContent className="pb-8 pt-2 px-6 sm:px-8">
+            <CardContent className="pb-7 pt-2 px-6 sm:px-8">
               {linkStatusBanner && (
                 <div
                   className={`mb-5 flex items-start gap-2.5 rounded-xl border p-3 text-xs sm:text-sm ${
@@ -1503,6 +1634,40 @@ export default function Auth() {
                                 <span className="h-1 w-1 rounded-full bg-destructive"></span> {errors.password}
                               </p>
                             )}
+                            {mode === "register" && formData.password && (
+                              <div className="space-y-1 pt-1">
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  {[1, 2, 3, 4].map((lvl) => (
+                                    <div
+                                      key={lvl}
+                                      className={`h-1 rounded-full transition-colors duration-300 ${
+                                        passwordStrength >= lvl
+                                          ? passwordStrength <= 1
+                                            ? "bg-red-500"
+                                            : passwordStrength <= 2
+                                              ? "bg-amber-500"
+                                              : passwordStrength === 3
+                                                ? "bg-sky-500"
+                                                : "bg-emerald-500"
+                                          : "bg-muted"
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                                <p className="text-[11px] text-muted-foreground">
+                                  Strength:{" "}
+                                  <span className="font-medium text-foreground">
+                                    {passwordStrength <= 1
+                                      ? "Weak"
+                                      : passwordStrength === 2
+                                        ? "Fair"
+                                        : passwordStrength === 3
+                                          ? "Good"
+                                          : "Strong"}
+                                  </span>
+                                </p>
+                              </div>
+                            )}
                           </div>
 
                           {mode === "register" && (
@@ -1594,6 +1759,10 @@ export default function Auth() {
               </AnimatePresence>
             </CardContent>
           </Card>
+        </motion.div>
+
+        <div className="w-full max-w-md mx-auto mt-6 text-center text-[11px] text-muted-foreground lg:hidden">
+          © 2026 LabLink · Smart Digital Lab Inventory Management System
         </div>
       </div>
     </div>

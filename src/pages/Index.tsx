@@ -130,41 +130,76 @@ export default function Index() {
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30">
-      {/* Navigation matching Reference Image */}
+      {/* Unified Minimal Sticky Navigation */}
       <motion.nav
-        initial={{ y: -60, opacity: 0 }}
+        initial={{ y: -24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="fixed top-0 z-50 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-blue-50/80 dark:border-slate-800/80 transition-all"
+        transition={{ duration: 0.45, ease: "easeOut" }}
+        className="fixed top-0 z-50 w-full bg-background/85 backdrop-blur-md border-b border-border/60 transition-colors"
       >
-        <div className="container mx-auto flex h-16 items-center justify-between gap-2 px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <img
-              src="/lablink-logo.png"
-              alt="LabLink - Lab Smart"
-              className="h-8 sm:h-10 w-auto object-contain"
-            />
+        <div className="max-w-7xl mx-auto flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden bg-white border border-border/70 shadow-xs">
+              <img
+                src="/lablink-logo.jpg"
+                alt="LabLink"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="flex flex-col leading-none">
+              <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-foreground">
+                LabLink
+              </span>
+              <span className="text-[9px] text-primary tracking-[0.18em] font-medium uppercase mt-0.5">
+                Lab Smart
+              </span>
+            </div>
           </Link>
-          <div className="flex items-center gap-3 sm:gap-6 shrink-0">
+
+          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
+            <a
+              href="#features"
+              className="hover:text-foreground transition-colors"
+            >
+              Capabilities
+            </a>
             <Link
               to="/catalog"
-              className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap"
+              className="hover:text-foreground transition-colors"
             >
-              <span className="sm:hidden">Catalog</span>
-              <span className="hidden sm:inline">Browse Catalog</span>
+              Equipment Catalog
             </Link>
             <Link
-              to="/auth"
-              className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap"
+              to="/catalog?borrowable=true"
+              className="hover:text-foreground transition-colors"
             >
-              Sign In
+              Borrowable Assets
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/catalog"
+              className="md:hidden text-xs font-medium text-muted-foreground hover:text-foreground px-2 py-1"
+            >
+              Catalog
             </Link>
             <Link to="/auth">
               <Button
-                className="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs sm:text-sm px-3.5 sm:px-5 py-2 h-auto shadow-[0_4px_14px_rgba(37,99,235,0.3)] transition-all flex items-center gap-1.5 whitespace-nowrap"
+                variant="ghost"
+                size="sm"
+                className="hidden sm:inline-flex rounded-full text-sm font-medium text-muted-foreground hover:text-foreground"
+              >
+                Sign In
+              </Button>
+            </Link>
+            <Link to="/auth">
+              <Button
+                size="sm"
+                className="rounded-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs sm:text-sm px-4 sm:px-5 h-9 transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
               >
                 Get Started
-                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           </div>
@@ -172,24 +207,25 @@ export default function Index() {
       </motion.nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-slate-50 dark:bg-slate-950">
-        {/* React Bits Iridescence Interactive Shader Background */}
+      <section className="relative min-h-[90vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-slate-50 dark:bg-slate-950">
+        {/* React Bits Iridescence Shader - Tuned Cool Ice-Azure Palette (Minimal Rose) */}
         <div
           className="absolute inset-0 z-0"
           style={{ width: "100%", height: "100%", minHeight: "500px" }}
         >
           <Iridescence
-            color={[0.86, 0.92, 1.0]}
+            color={[0.38, 0.7, 0.98]}
             mouseReact={true}
             clickSwirl={true}
-            amplitude={0.12}
-            speed={0.85}
-            saturation={0.9}
-            brightness={1.25}
-            contrast={0.95}
-            opacity={0.72}
+            amplitude={0.1}
+            speed={0.7}
+            hueShift={-0.25}
+            saturation={0.48}
+            brightness={1.15}
+            contrast={0.86}
+            opacity={0.44}
           />
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_52%_at_50%_48%,rgba(255,255,255,0.78),rgba(255,255,255,0.22)_72%,transparent_100%)] dark:bg-[radial-gradient(ellipse_62%_52%_at_50%_48%,rgba(2,6,23,0.78),rgba(2,6,23,0.3)_72%,transparent_100%)]" />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_66%_54%_at_50%_48%,rgba(248,250,252,0.84),rgba(248,250,252,0.38)_72%,transparent_100%)] dark:bg-[radial-gradient(ellipse_66%_54%_at_50%_48%,rgba(2,6,23,0.84),rgba(2,6,23,0.38)_72%,transparent_100%)]" />
         </div>
 
         <motion.div
@@ -198,10 +234,10 @@ export default function Index() {
         >
           {/* Precision Engineering Headline */}
           <motion.h1
-            initial={{ opacity: 0, y: 25 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: "easeOut" }}
-            className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+            transition={{ duration: 0.65, ease: "easeOut" }}
+            className="font-display text-3xl sm:text-5xl md:text-[3.5rem] font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.12]"
           >
             SMART DIGITAL LAB
             <br />
@@ -303,11 +339,7 @@ export default function Index() {
       </section>
 
       {/* Features Section */}
-      <section className="relative py-24 bg-muted/30 overflow-hidden">
-        {/* Background decorative elements */}
-        <div className="absolute right-0 top-0 h-[500px] w-[500px] translate-x-1/3 -translate-y-1/4 rounded-full bg-cyan-500/10 blur-[100px]" />
-        <div className="absolute left-0 bottom-0 h-[500px] w-[500px] -translate-x-1/3 translate-y-1/4 rounded-full bg-blue-500/10 blur-[100px]" />
-
+      <section id="features" className="relative py-24 bg-muted/30 overflow-hidden scroll-mt-16">
         <div className="container mx-auto px-4 relative z-10">
           <motion.div
             initial="hidden"

@@ -892,39 +892,44 @@ function Header() {
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
       <div className="max-w-6xl mx-auto flex items-center justify-between h-16 px-4 lg:px-6">
         <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border border-border">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden bg-white border border-border/70 shadow-xs">
             <img
               src="/lablink-logo.jpg"
               alt="LabLink"
               className="h-full w-full object-cover"
             />
           </div>
-          <div className="flex flex-col">
-            <span className="font-display text-lg font-bold text-foreground leading-tight">
+          <div className="flex flex-col leading-none">
+            <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-foreground">
               LabLink
             </span>
-            <span className="text-[9px] text-primary -mt-0.5 tracking-widest font-semibold uppercase">
-              CATALOG
+            <span className="text-[9px] text-primary tracking-[0.18em] font-medium uppercase mt-0.5">
+              Catalog
             </span>
           </div>
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <Link to="/" className="hidden sm:inline-flex">
+            <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground hover:text-foreground">
+              Home
+            </Button>
+          </Link>
           <Link to="/catalog">
-            <Button variant="ghost" size="sm" className="gap-1.5">
-              <Package className="h-4 w-4" /> Catalog
+            <Button variant="ghost" size="sm" className="gap-1.5 rounded-full">
+              <Package className="h-3.5 w-3.5" /> Catalog
             </Button>
           </Link>
           {user ? (
             <Link to="/dashboard">
-              <Button variant="default" size="sm" className="gap-1.5">
+              <Button variant="default" size="sm" className="gap-1.5 rounded-full px-4">
                 Dashboard
               </Button>
             </Link>
           ) : (
             <Link to="/auth">
-              <Button variant="default" size="sm" className="gap-1.5">
-                <LogIn className="h-4 w-4" /> Sign In
+              <Button variant="default" size="sm" className="gap-1.5 rounded-full px-4">
+                <LogIn className="h-3.5 w-3.5" /> Sign In
               </Button>
             </Link>
           )}
