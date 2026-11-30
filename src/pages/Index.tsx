@@ -18,7 +18,7 @@ import {
   LayoutGrid,
   User,
 } from "lucide-react";
-import MagicRings from "@/components/landing/MagicRings";
+import GradientASCII from "@/components/landing/GradientASCII";
 
 const features = [
   {
@@ -172,22 +172,18 @@ export default function Index() {
       </motion.nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-        {/* Interactive MagicRings Hero Background */}
+      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-gradient-to-b from-[#f6f8ff] via-white to-[#eef5ff] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+        {/* Interactive GradientASCII Hero Background */}
         <div
           className="absolute inset-0 z-0"
-          style={{ width: "100%", height: "100%", minHeight: "500px" }}
+          style={{ width: "100%", height: "100%", minHeight: "600px" }}
         >
-          <MagicRings
-            color="#A855F7"
-            colorTwo="#6366F1"
-            motion="pulse"
-            ringCount={6}
-            speed={1}
-            lineThickness={2}
-            glow={1}
-            hoverScale={1.2}
-            clickBurst={true}
+          <GradientASCII
+            colors={["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"]}
+            shape="horizon"
+            characters=" =+xX0S8#@"
+            cellSize={18}
+            density={0.8}
           />
         </div>
 

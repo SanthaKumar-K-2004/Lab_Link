@@ -69,18 +69,18 @@ describe("Auth Confirmation, Role IDs, Settings, and Branding Regression Suite",
   });
 
   describe("4. Branding & Item Pages Quality Checks", () => {
-    it("Index and index.html use SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM with no dead # links and MagicRings hero background", () => {
+    it("Index and index.html use SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM with no dead # links and GradientASCII hero background", () => {
       const indexTsx = readSrc("src/pages/Index.tsx");
       const indexHtml = readSrc("index.html");
-      const magicRings = readSrc("src/components/landing/MagicRings.tsx");
+      const gradientAscii = readSrc("src/components/landing/GradientASCII.tsx");
       expect(indexTsx).toContain("SMART DIGITAL LAB");
       expect(indexTsx).toContain("INVENTORY MANAGEMENT");
       expect(indexTsx).not.toContain('href="#"');
-      expect(indexTsx).toContain("<MagicRings");
-      expect(indexTsx).toContain('color="#A855F7"');
-      expect(indexTsx).toContain('colorTwo="#6366F1"');
-      expect(magicRings).toContain("clickBurst");
-      expect(magicRings).toContain("hoverScale");
+      expect(indexTsx).toContain("<GradientASCII");
+      expect(indexTsx).toContain('shape="horizon"');
+      expect(indexTsx).toContain('"#1e3fd8"');
+      expect(gradientAscii).toContain("cellSize = 18");
+      expect(gradientAscii).toContain("density = 0.8");
       expect(indexHtml).toContain("SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM");
     });
 
