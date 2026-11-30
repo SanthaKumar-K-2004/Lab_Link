@@ -69,12 +69,18 @@ describe("Auth Confirmation, Role IDs, Settings, and Branding Regression Suite",
   });
 
   describe("4. Branding & Item Pages Quality Checks", () => {
-    it("Index and index.html use SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM with no dead # links", () => {
+    it("Index and index.html use SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM with no dead # links and MagicRings hero background", () => {
       const indexTsx = readSrc("src/pages/Index.tsx");
       const indexHtml = readSrc("index.html");
+      const magicRings = readSrc("src/components/landing/MagicRings.tsx");
       expect(indexTsx).toContain("SMART DIGITAL LAB");
       expect(indexTsx).toContain("INVENTORY MANAGEMENT");
       expect(indexTsx).not.toContain('href="#"');
+      expect(indexTsx).toContain("<MagicRings");
+      expect(indexTsx).toContain('color="#A855F7"');
+      expect(indexTsx).toContain('colorTwo="#6366F1"');
+      expect(magicRings).toContain("clickBurst");
+      expect(magicRings).toContain("hoverScale");
       expect(indexHtml).toContain("SMART DIGITAL LAB INVENTORY MANAGEMENT SYSTEM");
     });
 

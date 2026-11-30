@@ -18,7 +18,7 @@ import {
   LayoutGrid,
   User,
 } from "lucide-react";
-import { ScientificAnimatedBackground } from "@/components/landing/ScientificAnimatedBackground";
+import MagicRings from "@/components/landing/MagicRings";
 
 const features = [
   {
@@ -171,31 +171,29 @@ export default function Index() {
         </div>
       </motion.nav>
 
-      {/* Hero Section matching Reference Image */}
-      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden">
-        {/* Animated Interactive Scientific LineWaves Background with Watermarks & Silk Wave */}
-        <ScientificAnimatedBackground
-          color1="#0284c7"
-          color2="#38bdf8"
-          color3="#0ea5e9"
-          speed={0.25}
-          lineCount={64}
-          lineWidth={1.6}
-          glow={0.7}
-          brightness={1.35}
-          highlight={0.45}
-          highlightWidth={1.5}
-          warpIntensity={0.85}
-          warpScale={1.3}
-          rotation={-22}
-          enableMouseInteraction={true}
-          clickRipple={true}
+      {/* Hero Section */}
+      <section className="relative min-h-[92vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+        {/* Interactive MagicRings Hero Background */}
+        <div
           className="absolute inset-0 z-0"
-        />
+          style={{ width: "100%", height: "100%", minHeight: "500px" }}
+        >
+          <MagicRings
+            color="#A855F7"
+            colorTwo="#6366F1"
+            motion="pulse"
+            ringCount={6}
+            speed={1}
+            lineThickness={2}
+            glow={1}
+            hoverScale={1.2}
+            clickBurst={true}
+          />
+        </div>
 
         <motion.div
           style={{ y: heroY, opacity: heroOpacity }}
-          className="container mx-auto px-4 text-center z-10 flex flex-col items-center justify-center max-w-4xl"
+          className="container mx-auto px-4 text-center relative z-10 flex flex-col items-center justify-center max-w-4xl"
         >
           {/* Precision Engineering Headline */}
           <motion.h1
