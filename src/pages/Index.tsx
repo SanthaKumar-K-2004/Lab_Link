@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion, useScroll, useTransform, useInView, animate } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   QrCode,
   Package,
@@ -125,21 +125,37 @@ const fadeUpVariant = {
 
 export default function Index() {
   const { scrollYProgress } = useScroll();
-  const heroY = useTransform(scrollYProgress, [0, 1], ["0%", "50%"]);
+  const heroY = useTransform(scrollYProgress, [0, 1], ["0%", "40%"]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30">
-      {/* Unified Minimal Sticky Navigation */}
+      {/* Seamless Transparent-to-Solid Navigation */}
       <motion.nav
         initial={{ y: -24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.45, ease: "easeOut" }}
-        className="fixed top-0 z-50 w-full bg-background/85 backdrop-blur-md border-b border-border/60 transition-colors"
+        className={`fixed top-0 z-50 w-full backdrop-blur-md border-b transition-all duration-300 ${
+          scrolled
+            ? "bg-background/95 border-border/70 text-foreground shadow-xs"
+            : "bg-slate-950/20 border-white/10 text-white"
+        }`}
       >
         <div className="max-w-7xl mx-auto flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden bg-white border border-border/70 shadow-xs">
+            <div
+              className={`flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden bg-white border shadow-xs transition-colors ${
+                scrolled ? "border-border/70" : "border-white/20"
+              }`}
+            >
               <img
                 src="/lablink-logo.jpg"
                 alt="LabLink"
@@ -147,31 +163,43 @@ export default function Index() {
               />
             </div>
             <div className="flex flex-col leading-none">
-              <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-foreground">
+              <span
+                className={`font-display text-base sm:text-lg font-semibold tracking-tight transition-colors ${
+                  scrolled ? "text-foreground" : "text-white"
+                }`}
+              >
                 LabLink
               </span>
-              <span className="text-[9px] text-primary tracking-[0.18em] font-medium uppercase mt-0.5">
+              <span
+                className={`text-[9px] tracking-[0.18em] font-medium uppercase mt-0.5 transition-colors ${
+                  scrolled ? "text-primary" : "text-sky-300"
+                }`}
+              >
                 Lab Smart
               </span>
             </div>
           </Link>
 
-          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
+          <div
+            className={`hidden md:flex items-center gap-7 text-sm font-medium transition-colors ${
+              scrolled ? "text-muted-foreground" : "text-white/80"
+            }`}
+          >
             <a
               href="#features"
-              className="hover:text-foreground transition-colors"
+              className={scrolled ? "hover:text-foreground transition-colors" : "hover:text-white transition-colors"}
             >
               Capabilities
             </a>
             <Link
               to="/catalog"
-              className="hover:text-foreground transition-colors"
+              className={scrolled ? "hover:text-foreground transition-colors" : "hover:text-white transition-colors"}
             >
               Equipment Catalog
             </Link>
             <Link
               to="/catalog?borrowable=true"
-              className="hover:text-foreground transition-colors"
+              className={scrolled ? "hover:text-foreground transition-colors" : "hover:text-white transition-colors"}
             >
               Borrowable Assets
             </Link>
@@ -180,7 +208,9 @@ export default function Index() {
           <div className="flex items-center gap-2.5 shrink-0">
             <Link
               to="/catalog"
-              className="md:hidden text-xs font-medium text-muted-foreground hover:text-foreground px-2 py-1"
+              className={`md:hidden text-xs font-medium px-2 py-1 transition-colors ${
+                scrolled ? "text-muted-foreground hover:text-foreground" : "text-white/85 hover:text-white"
+              }`}
             >
               Catalog
             </Link>
@@ -188,7 +218,11 @@ export default function Index() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="hidden sm:inline-flex rounded-full text-sm font-medium text-muted-foreground hover:text-foreground"
+                className={`hidden sm:inline-flex rounded-full text-sm font-medium ${
+                  scrolled
+                    ? "text-muted-foreground hover:text-foreground"
+                    : "text-white/90 hover:text-white hover:bg-white/10"
+                }`}
               >
                 Sign In
               </Button>
@@ -196,7 +230,11 @@ export default function Index() {
             <Link to="/auth">
               <Button
                 size="sm"
-                className="rounded-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs sm:text-sm px-4 sm:px-5 h-9 transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
+                className={`rounded-full font-medium text-xs sm:text-sm px-4 sm:px-5 h-9 transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs ${
+                  scrolled
+                    ? "bg-primary hover:bg-primary/90 text-primary-foreground"
+                    : "bg-white text-slate-900 hover:bg-sky-50"
+                }`}
               >
                 Get Started
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -206,91 +244,84 @@ export default function Index() {
         </div>
       </motion.nav>
 
-      {/* Hero Section */}
-      <section className="relative min-h-[90vh] isolate flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-sky-50 dark:bg-slate-950">
-        {/* React Bits Iridescence Shader - Vivid Blue & Sky-Blue Palette */}
+      {/* Full-Viewport Seamless Hero Section (No Top/Bottom/Center White Boxes) */}
+      <section className="relative min-h-screen isolate flex flex-col justify-center pt-20 pb-16 overflow-hidden bg-[#07162E]">
+        {/* React Bits Iridescence Shader - Reduced Calm Blue & Sky-Blue Ocean Tone */}
         <div
           className="absolute inset-0 z-0"
-          style={{ width: "100%", height: "100%", minHeight: "500px" }}
+          style={{ width: "100%", height: "100%", minHeight: "100vh" }}
         >
           <Iridescence
-            color={[0.16, 0.62, 1.0]}
+            color={[0.1, 0.44, 0.88]}
             mouseReact={true}
             clickSwirl={true}
-            amplitude={0.14}
-            speed={0.9}
+            amplitude={0.12}
+            speed={0.7}
             scale={1.15}
             hueShift={0}
-            saturation={1.2}
-            brightness={1.28}
-            contrast={1.12}
-            opacity={0.88}
+            saturation={1.05}
+            brightness={0.62}
+            contrast={1.06}
+            opacity={0.95}
           />
-          {/* Subtle top/bottom vignette blending cleanly into navbar & stats strip */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-white/75 to-transparent dark:from-slate-950/80" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background/85 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07162E]/35 via-transparent to-[#07162E]/60" />
         </div>
 
         <motion.div
           style={{ y: heroY, opacity: heroOpacity }}
           className="container mx-auto px-4 text-center relative z-10 flex flex-col items-center justify-center max-w-4xl"
         >
-          {/* Soft feathered legibility cushion strictly behind text so animation stays vibrant around it */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-6 -inset-y-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.92)_52%,rgba(240,249,255,0.62)_78%,transparent_100%)] dark:bg-[radial-gradient(closest-side,rgba(2,6,23,0.9)_52%,rgba(2,6,23,0.58)_78%,transparent_100%)]"
-          />
-          {/* Precision Engineering Headline */}
+          {/* Crisp High-Contrast Headline directly on Shader (No White Oval) */}
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: "easeOut" }}
-            className="font-display text-3xl sm:text-5xl md:text-[3.5rem] font-semibold tracking-tight text-slate-900 dark:text-white leading-[1.12]"
+            className="font-display text-3xl sm:text-5xl md:text-[3.5rem] font-semibold tracking-tight text-white leading-[1.14] drop-shadow-[0_2px_18px_rgba(4,12,28,0.45)]"
           >
             SMART DIGITAL LAB
             <br />
-            <span className="text-primary">INVENTORY MANAGEMENT</span>
+            <span className="text-sky-300">INVENTORY MANAGEMENT</span>
             <br />
-            <span className="text-primary">SYSTEM</span>
+            <span className="text-sky-300">SYSTEM</span>
           </motion.h1>
 
-          {/* Centered Flask Divider matching Reference Image: — ⚗️ — */}
+          {/* Subtle Divider */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
+            initial={{ opacity: 0, scale: 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.2 }}
             className="flex items-center justify-center gap-3 my-5"
           >
-            <div className="h-[1.5px] w-12 bg-blue-300/80 rounded-full" />
-            <FlaskConical className="h-5 w-5 text-blue-500" strokeWidth={1.8} />
-            <div className="h-[1.5px] w-12 bg-blue-300/80 rounded-full" />
+            <div className="h-[1px] w-12 bg-sky-300/45 rounded-full" />
+            <FlaskConical className="h-5 w-5 text-sky-300" strokeWidth={1.8} />
+            <div className="h-[1px] w-12 bg-sky-300/45 rounded-full" />
           </motion.div>
 
-          {/* Subtitle matching Reference Image */}
+          {/* Crisp Subtitle */}
           <motion.p
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.35 }}
-            className="max-w-2xl text-base sm:text-lg text-slate-600 dark:text-slate-300 font-normal leading-relaxed text-center"
+            className="max-w-2xl text-base sm:text-lg text-slate-100/90 font-normal leading-relaxed text-center drop-shadow-[0_1px_10px_rgba(4,12,28,0.4)]"
           >
             Modernize your lab operations with real-time inventory tracking, QR-based
             management, and comprehensive analytics. Built for forward-thinking
             educational institutions and research facilities.
           </motion.p>
 
-          {/* CTA Action Buttons matching Reference Image */}
+          {/* Clean CTA Action Buttons */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5 }}
-            className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto"
+            className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto"
           >
             <Link to="/catalog" className="w-full sm:w-auto">
               <Button
                 size="lg"
-                className="w-full sm:w-auto h-12 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-medium shadow-[0_8px_20px_rgba(37,99,235,0.3)] hover:shadow-[0_10px_24px_rgba(37,99,235,0.4)] transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto h-11 px-7 rounded-full bg-white text-slate-900 hover:bg-sky-50 font-medium shadow-md transition-all flex items-center justify-center gap-2"
               >
-                <LayoutGrid className="h-4 w-4" />
+                <LayoutGrid className="h-4 w-4 text-primary" />
                 <span>Browse Catalog</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
@@ -300,9 +331,9 @@ export default function Index() {
               <Button
                 size="lg"
                 variant="outline"
-                className="w-full sm:w-auto h-12 px-7 rounded-2xl bg-white/95 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200/90 dark:border-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] font-medium transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto h-11 px-7 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-md font-medium transition-all flex items-center justify-center gap-2"
               >
-                <User className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+                <User className="h-4 w-4" />
                 <span>Sign In</span>
               </Button>
             </Link>
@@ -310,8 +341,8 @@ export default function Index() {
         </motion.div>
       </section>
 
-      {/* Stats Section */}
-      <section className="relative z-20 -mt-10 pb-20">
+      {/* Stats Section cleanly below hero (no overlapping white box cut) */}
+      <section className="relative z-20 py-14 bg-background border-b border-border/50">
         <div className="container mx-auto px-4">
           <motion.div
             initial={{ opacity: 0, y: 40 }}
