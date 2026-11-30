@@ -18,7 +18,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
-  Settings as SettingsIcon,
   User,
   Bell,
   Shield,
@@ -27,8 +26,6 @@ import {
   Sliders,
   Database,
   CheckCircle,
-  Upload,
-  Camera,
   Globe,
 } from "lucide-react";
 import { SSODomainSettings } from "@/components/settings/SSODomainSettings";
@@ -51,9 +48,10 @@ interface SystemSettings {
 
 export default function Settings() {
   const { toast } = useToast();
-  const { user, userRole } = useAuth();
+  const { user, userRole, refreshProfile } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isSavingNotifications, setIsSavingNotifications] = useState(false);
   const [isSavingSystem, setIsSavingSystem] = useState(false);
 
@@ -62,6 +60,9 @@ export default function Settings() {
     email: "",
     phone: "",
     department: "",
+    college_name: "",
+    staff_id: "",
+    register_number: "",
   });
 
   const [userSettings, setUserSettings] = useState<UserSettings>({
@@ -122,12 +123,12 @@ export default function Settings() {
           const deptId = userDeptData[0].department_id;
           const { data: dept } = await supabase
             .from("departments")
-            .select("name, code")
+            .select("name")
             .eq("id", deptId)
             .single();
 
           if (dept) {
-            departmentDisplayName = dept.code ? `${dept.name} (${dept.code})` : dept.name;
+            departmentDisplayName = dept.name;
           }
         }
       } catch (err) {
@@ -140,6 +141,9 @@ export default function Settings() {
           email: user.email || "",
           phone: data.phone || "",
           department: departmentDisplayName,
+          college_name: data.college_name || "",
+          staff_id: data.staff_id || "",
+          register_number: data.register_number || "",
         });
       }
     } catch (error: any) {
@@ -198,17 +202,41 @@ export default function Settings() {
 
   const handleSaveProfile = async () => {
     if (!user) return;
+    if (!profile.full_name.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Validation Error",
+        description: "Full name is required",
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
+      const updatePayload: Record<string, string | null> = {
+        full_name: profile.full_name.trim(),
+        phone: profile.phone.trim() || null,
+        college_name: profile.college_name.trim() || null,
+      };
+      if (userRole === "student") {
+        updatePayload.register_number = profile.register_number.trim() || null;
+      } else {
+        updatePayload.staff_id = profile.staff_id.trim() || null;
+      }
+
       const { error } = await supabase
         .from("profiles")
-        .update({
-          full_name: profile.full_name,
-          phone: profile.phone,
-        })
+        .update(updatePayload)
         .eq("id", user.id);
 
       if (error) throw error;
+
+      // Sync Auth metadata & useAuth profile so Sidebar displays updated name immediately
+      await supabase.auth.updateUser({
+        data: { full_name: profile.full_name.trim() },
+      });
+      await refreshProfile();
+
       toast({ title: "Success", description: "Profile updated successfully" });
     } catch (error: any) {
       toast({
@@ -292,16 +320,23 @@ export default function Settings() {
       return;
     }
 
-    if (passwords.new.length < 6) {
+    if (
+      passwords.new.length < 8 ||
+      !/[A-Z]/.test(passwords.new) ||
+      !/[a-z]/.test(passwords.new) ||
+      !/[0-9]/.test(passwords.new) ||
+      !/[^A-Za-z0-9]/.test(passwords.new)
+    ) {
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Password must be at least 6 characters",
+        title: "Weak Password",
+        description:
+          "Password must be at least 8 characters and include uppercase, lowercase, number, and special character.",
       });
       return;
     }
 
-    setIsSaving(true);
+    setIsChangingPassword(true);
     try {
       const { error } = await supabase.auth.updateUser({
         password: passwords.new,
@@ -318,7 +353,7 @@ export default function Settings() {
         description: error.message || "Failed to update password",
       });
     } finally {
-      setIsSaving(false);
+      setIsChangingPassword(false);
     }
   };
 
@@ -326,6 +361,7 @@ export default function Settings() {
     <DashboardLayout
       title="Settings"
       subtitle="Manage your account and preferences"
+      userRole={(userRole as "admin" | "staff" | "student" | "technician") || "student"}
     >
       <div className="max-w-4xl">
         <Tabs defaultValue="profile" className="space-y-6">
@@ -376,18 +412,11 @@ export default function Settings() {
                 {/* Avatar Section */}
                 <div className="flex items-center gap-6">
                   <div className="relative">
-                    <div className="h-20 w-20 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+                    <div className="h-20 w-20 rounded-2xl bg-slate-900 dark:bg-primary/20 border border-border flex items-center justify-center text-white dark:text-primary text-2xl font-bold shadow-sm">
                       {profile.full_name?.charAt(0)?.toUpperCase() ||
                         user?.email?.charAt(0)?.toUpperCase() ||
                         "U"}
                     </div>
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full shadow-md"
-                    >
-                      <Camera className="h-4 w-4" />
-                    </Button>
                   </div>
                   <div>
                     <h3 className="font-semibold">
@@ -398,84 +427,135 @@ export default function Settings() {
                     </p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <Badge variant="outline" className="capitalize">
-                        {userRole}
+                      {userRole}
+                    </Badge>
+                    {profile.department && (
+                      <Badge variant="secondary">
+                        {profile.department}
                       </Badge>
-                      {profile.department && (
-                        <Badge variant="secondary">
-                          {profile.department}
-                        </Badge>
-                      )}
-                    </div>
+                    )}
+                    {(userRole === "student"
+                      ? profile.register_number
+                      : profile.staff_id) && (
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {userRole === "student"
+                          ? `Reg: ${profile.register_number}`
+                          : `ID: ${profile.staff_id}`}
+                      </Badge>
+                    )}
                   </div>
                 </div>
+              </div>
 
-                <Separator />
+              <Separator />
 
-                <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name *</Label>
+                  <Input
+                    id="name"
+                    value={profile.full_name}
+                    onChange={(e) =>
+                      setProfile({ ...profile, full_name: e.target.value })
+                    }
+                    placeholder="Enter your full name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <Input
+                    id="phone"
+                    value={profile.phone}
+                    onChange={(e) =>
+                      setProfile({ ...profile, phone: e.target.value })
+                    }
+                    placeholder="+91 XXXXX XXXXX"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="collegeName">College / Institution</Label>
+                  <Input
+                    id="collegeName"
+                    value={profile.college_name}
+                    onChange={(e) =>
+                      setProfile({ ...profile, college_name: e.target.value })
+                    }
+                    placeholder="Enter institution name"
+                  />
+                </div>
+                {userRole === "student" ? (
                   <div className="space-y-2">
-                    <Label htmlFor="name">Full Name</Label>
+                    <Label htmlFor="registerNumber">Register No. / Student ID</Label>
                     <Input
-                      id="name"
-                      value={profile.full_name}
+                      id="registerNumber"
+                      value={profile.register_number}
                       onChange={(e) =>
-                        setProfile({ ...profile, full_name: e.target.value })
+                        setProfile({
+                          ...profile,
+                          register_number: e.target.value,
+                        })
                       }
-                      placeholder="Enter your name"
+                      placeholder="E.g., 21CS001"
                     />
                   </div>
+                ) : (
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number</Label>
+                    <Label htmlFor="staffId">Staff ID</Label>
                     <Input
-                      id="phone"
-                      value={profile.phone}
+                      id="staffId"
+                      value={profile.staff_id}
                       onChange={(e) =>
-                        setProfile({ ...profile, phone: e.target.value })
+                        setProfile({ ...profile, staff_id: e.target.value })
                       }
-                      placeholder="+91 XXXXX XXXXX"
+                      placeholder="E.g., STF001"
                     />
                   </div>
-                </div>
+                )}
+              </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input
-                      id="email"
-                      value={profile.email}
-                      disabled
-                      className="bg-muted"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Email cannot be changed
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="department">Department</Label>
-                    <Input
-                      id="department"
-                      value={profile.department || "No department assigned"}
-                      disabled
-                      className="bg-muted"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Department is managed by administrators
-                    </p>
-                  </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    value={profile.email}
+                    disabled
+                    className="bg-muted"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Email cannot be changed
+                  </p>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="department">Department</Label>
+                  <Input
+                    id="department"
+                    value={profile.department || "No department assigned"}
+                    disabled
+                    className="bg-muted"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Department assignments are managed by administrators
+                  </p>
+                </div>
+              </div>
 
-                <Button onClick={handleSaveProfile} disabled={isSaving}>
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4 mr-2" />
-                      Save Changes
-                    </>
-                  )}
-                </Button>
+              <Button onClick={handleSaveProfile} disabled={isSaving}>
+                {isSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-2" />
+                    Save Changes
+                  </>
+                )}
+              </Button>
               </CardContent>
             </Card>
           </TabsContent>
@@ -626,9 +706,9 @@ export default function Settings() {
                 </div>
                 <Button
                   onClick={handleChangePassword}
-                  disabled={isSaving || !passwords.new}
+                  disabled={isChangingPassword || !passwords.new}
                 >
-                  {isSaving ? (
+                  {isChangingPassword ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                       Updating...

@@ -773,7 +773,33 @@ export default function ItemsPage() {
                               >
                                 <Edit className="h-4 w-4 mr-2" /> Edit Item
                               </DropdownMenuItem>
-                              <DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={async () => {
+                                  try {
+                                    const QRCodeMod = await import("qrcode");
+                                    const qrUrl = `${window.location.origin}/scan/${item.id}`;
+                                    const dataUrl = await QRCodeMod.default.toDataURL(qrUrl, { width: 256, margin: 2 });
+                                    const printWindow = window.open("", "_blank");
+                                    if (printWindow) {
+                                      const esc = (s: string) =>
+                                        s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                                      printWindow.document.write(
+                                        `<html><head><title>QR - ${esc(item.name)}</title></head>` +
+                                        `<body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;font-family:system-ui,sans-serif;">` +
+                                        `<div style="padding:28px;border:1px solid #e2e8f0;border-radius:12px;text-align:center;">` +
+                                        `<img src="${dataUrl}" alt="QR Code" style="width:200px;height:200px;" />` +
+                                        `<p style="margin:12px 0 4px;font-family:monospace;font-size:13px;color:#475569;">${esc(item.item_code || "")}</p>` +
+                                        `<p style="margin:0;font-size:16px;font-weight:600;color:#0f172a;">${esc(item.name)}</p>` +
+                                        `</div></body></html>`
+                                      );
+                                      printWindow.document.close();
+                                      printWindow.print();
+                                    }
+                                  } catch {
+                                    toast({ variant: "destructive", title: "QR Print Failed", description: "Could not generate QR label." });
+                                  }
+                                }}
+                              >
                                 <QrCode className="h-4 w-4 mr-2" /> Print QR
                                 Code
                               </DropdownMenuItem>
@@ -801,35 +827,42 @@ export default function ItemsPage() {
             {paginatedItems.map((item) => (
               <Card
                 key={item.id}
-                className="floating-card overflow-hidden cursor-pointer group"
+                className="border border-border bg-card hover:shadow-md hover:border-primary/40 transition-all overflow-hidden cursor-pointer group rounded-xl"
                 onClick={() => navigate(`/items/${item.id}`)}
               >
-                <div className="aspect-video bg-muted relative overflow-hidden">
+                <div className="aspect-[4/3] bg-white dark:bg-muted/30 relative overflow-hidden border-b border-border/60 p-2">
                   {item.image_url ? (
                     <img
                       src={item.image_url}
                       alt={item.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Package className="h-12 w-12 text-muted-foreground/50" />
+                    <div className="w-full h-full flex items-center justify-center bg-muted/40 rounded-lg">
+                      <Package className="h-10 w-10 text-muted-foreground/40" />
                     </div>
                   )}
-                  <div className="absolute top-3 right-3">
+                  <div className="absolute top-2.5 right-2.5">
                     {getStatusBadge(item.status)}
                   </div>
                 </div>
                 <CardContent className="p-4">
-                  <div className="text-xs text-muted-foreground font-mono mb-1">
-                    {item.item_code}
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-[11px] text-muted-foreground font-mono truncate">
+                      {item.item_code}
+                    </span>
+                    {item.department?.name && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground truncate max-w-[110px]">
+                        {item.department.name}
+                      </span>
+                    )}
                   </div>
-                  <div className="font-semibold mb-2 truncate group-hover:text-blue-600 transition-colors">
+                  <div className="font-semibold mb-2 truncate group-hover:text-primary transition-colors">
                     {item.name}
                   </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      Qty: {item.current_quantity}
+                  <div className="flex items-center justify-between text-sm pt-2 border-t border-border/50">
+                    <span className="text-xs font-mono text-muted-foreground">
+                      Qty: <span className="font-bold text-foreground">{item.current_quantity}</span>
                     </span>
                     {item.category && (
                       <Badge
@@ -838,7 +871,7 @@ export default function ItemsPage() {
                           backgroundColor: item.category.color_hex + "15",
                           color: item.category.color_hex,
                         }}
-                        className="text-xs"
+                        className="text-[10px] rounded-md"
                       >
                         {item.category.name}
                       </Badge>

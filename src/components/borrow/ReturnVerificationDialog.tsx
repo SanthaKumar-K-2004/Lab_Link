@@ -105,7 +105,7 @@ export function ReturnVerificationDialog({
       if (returnUpdateRes.error) throw returnUpdateRes.error;
 
       // Step 2: Update item quantity/status, borrow_request, and issued_items in parallel
-      const followUpOps: Promise<unknown>[] = [
+      const followUpOps: PromiseLike<unknown>[] = [
         supabase
           .from("borrow_requests")
           .update({

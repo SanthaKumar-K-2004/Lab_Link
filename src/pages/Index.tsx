@@ -197,18 +197,18 @@ export default function Index() {
           style={{ y: heroY, opacity: heroOpacity }}
           className="container mx-auto px-4 text-center z-10 flex flex-col items-center justify-center max-w-4xl"
         >
-          {/* Clean, Non-AI headline matching Reference Image */}
+          {/* Precision Engineering Headline */}
           <motion.h1
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: "easeOut" }}
-            className="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
+            className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12]"
           >
-            Laboratory Inventory
+            SMART DIGITAL LAB
             <br />
-            <span className="text-[#2563eb]">and Assets Management</span>
+            <span className="text-primary">INVENTORY MANAGEMENT</span>
             <br />
-            <span className="text-[#2563eb]">System</span>
+            <span className="text-primary">SYSTEM</span>
           </motion.h1>
 
           {/* Centered Flask Divider matching Reference Image: — ⚗️ — */}
@@ -406,15 +406,15 @@ export default function Index() {
                   </Link>
                 </div>
                 
-                <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-sm text-blue-200/70 font-medium">
+                <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-sm text-blue-200/80 font-medium">
                   <span className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-cyan-400" /> Free 14-day trial
+                    <CheckCircle className="h-5 w-5 text-sky-400" /> Role-based access control
                   </span>
                   <span className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-cyan-400" /> No credit card required
+                    <CheckCircle className="h-5 w-5 text-sky-400" /> Real-time QR asset tracking
                   </span>
                   <span className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-cyan-400" /> Enterprise-grade security
+                    <CheckCircle className="h-5 w-5 text-sky-400" /> Institutional security compliance
                   </span>
                 </div>
               </CardContent>
@@ -436,47 +436,45 @@ export default function Index() {
                 />
               </Link>
               <p className="text-sm text-muted-foreground max-w-xs mt-2">
-                Modernizing laboratory operations with real-time inventory tracking, QR-based management, and comprehensive analytics.
+                Smart Digital Lab Inventory Management System built for departments, staff, technicians, and students.
               </p>
             </div>
-            
+
             <div>
-              <h4 className="font-semibold mb-4 text-foreground">Product</h4>
+              <h4 className="font-semibold mb-4 text-foreground">Platform</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><Link to="/catalog" className="hover:text-primary transition-colors">Equipment Catalog</Link></li>
-                <li><Link to="/auth" className="hover:text-primary transition-colors">QR Tracking</Link></li>
-                <li><Link to="/auth" className="hover:text-primary transition-colors">Asset Management</Link></li>
+                <li><Link to="/auth" className="hover:text-primary transition-colors">QR Tracking &amp; Sign In</Link></li>
+                <li><Link to="/dashboard" className="hover:text-primary transition-colors">Lab Dashboard</Link></li>
               </ul>
             </div>
-            
+
             <div>
-              <h4 className="font-semibold mb-4 text-foreground">Resources</h4>
+              <h4 className="font-semibold mb-4 text-foreground">Workflows</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-primary transition-colors">Documentation</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Help Center</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Contact Support</a></li>
+                <li><a href="#features" className="hover:text-primary transition-colors">Core Capabilities</a></li>
+                <li><Link to="/catalog?borrowable=true" className="hover:text-primary transition-colors">Borrowable Items</Link></li>
+                <li><Link to="/auth" className="hover:text-primary transition-colors">Student Registration</Link></li>
               </ul>
             </div>
-            
+
             <div>
-              <h4 className="font-semibold mb-4 text-foreground">Legal</h4>
+              <h4 className="font-semibold mb-4 text-foreground">Access Roles</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-primary transition-colors">Privacy Policy</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Terms of Service</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Cookie Policy</a></li>
+                <li><Link to="/auth" className="hover:text-primary transition-colors">Administrator Portal</Link></li>
+                <li><Link to="/auth" className="hover:text-primary transition-colors">Staff &amp; Technician Portal</Link></li>
+                <li><Link to="/auth" className="hover:text-primary transition-colors">Student Portal</Link></li>
               </ul>
             </div>
           </div>
-          
+
           <div className="pt-8 border-t border-border/40 flex flex-col md:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground text-center md:text-left">
               © 2026 LabLink. All rights reserved.
             </p>
-            <p className="text-sm text-muted-foreground text-center md:text-right flex items-center gap-1">
-              A <span className="font-semibold text-blue-500 mx-1">LabLink Solution</span> by 
-              <span className="font-semibold bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent ml-1">
-                Alphax Heros
-              </span>
+            <p className="text-sm text-muted-foreground text-center md:text-right">
+              A <span className="font-semibold text-primary">LabLink Solution</span> by{" "}
+              <span className="font-semibold text-foreground">Alphax Heros</span>
             </p>
           </div>
         </div>

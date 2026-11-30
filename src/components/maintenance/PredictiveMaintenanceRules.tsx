@@ -176,7 +176,7 @@ export function PredictiveMaintenanceRules() {
 
       // Fetch recently flagged items (maintenance_schedule entries from last 60 seconds)
       const since = new Date(Date.now() - 60_000).toISOString();
-      const { data: flagged } = await supabase
+      const { data: flagged } = await (supabase as any)
         .from("maintenance_schedule")
         .select("id, items(name)")
         .gte("created_at", since)

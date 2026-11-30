@@ -74,6 +74,7 @@ const staffNavItems = [
   { icon: FileWarning, label: "Damage Reports", href: "/damage-reports" },
   { icon: Wrench, label: "Maintenance", href: "/maintenance" },
   { icon: FileText, label: "Reports", href: "/reports" },
+  { icon: Settings, label: "Settings", href: "/settings" },
 ];
 
 const studentNavItems = [
@@ -90,6 +91,7 @@ const technicianNavItems = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
   { icon: Wrench, label: "Repair Queue", href: "/repairs" },
   { icon: History, label: "History", href: "/history" },
+  { icon: Settings, label: "Settings", href: "/settings" },
 ];
 
 export function Sidebar({
@@ -104,7 +106,7 @@ export function Sidebar({
 
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
 
   const navItems =
     userRole === "admin"
@@ -125,8 +127,10 @@ export function Sidebar({
     }
   };
 
-  const userInitials = user?.user_metadata?.full_name
-    ? user.user_metadata.full_name
+  const resolvedName =
+    profile?.full_name || user?.user_metadata?.full_name || user?.email || "User";
+  const userInitials = resolvedName
+    ? resolvedName
         .split(" ")
         .map((n: string) => n[0])
         .join("")
@@ -134,7 +138,7 @@ export function Sidebar({
         .slice(0, 2)
     : user?.email?.slice(0, 2).toUpperCase() || "U";
 
-  const userName = user?.user_metadata?.full_name || user?.email || "User";
+  const userName = resolvedName;
   const userEmail = user?.email || "";
 
   return (
@@ -246,13 +250,16 @@ export function Sidebar({
         <div
           className={cn("border-t border-white/10 p-4", collapsed && "px-2")}
         >
-          <div
+          <Link
+            to="/settings"
+            onClick={onLinkClick}
             className={cn(
-              "mb-3 flex items-center gap-3",
+              "mb-3 flex items-center gap-3 rounded-xl p-1.5 -mx-1.5 transition-colors hover:bg-white/5",
               collapsed && "justify-center",
             )}
+            title="Profile & Settings"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg shadow-orange-500/25">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg shadow-orange-500/25">
               <span className="text-sm font-bold text-white">
                 {userInitials}
               </span>
@@ -265,7 +272,7 @@ export function Sidebar({
                 <p className="truncate text-xs text-white/50">{userEmail}</p>
               </div>
             )}
-          </div>
+          </Link>
           <Button
             variant="ghost"
             onClick={handleLogout}

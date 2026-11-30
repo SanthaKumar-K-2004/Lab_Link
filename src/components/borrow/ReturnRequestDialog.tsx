@@ -259,7 +259,8 @@ export function ReturnRequestDialog({
             <ImageUpload
               value={returnImageUrl}
               onChange={setReturnImageUrl}
-              bucket="return-images"
+              bucketName="return-images"
+              folderPath="returns"
             />
           </div>
 

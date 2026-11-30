@@ -83,7 +83,7 @@ const getEmailTemplate = (
     </style>
   `;
 
-  const loginUrl = data.loginUrl || "https://your-app.com/auth";
+  const loginUrl = data.loginUrl || "https://lab-link-ten.vercel.app/auth";
 
   switch (type) {
     case "verification":
@@ -91,15 +91,15 @@ const getEmailTemplate = (
         subject: "🔑 LabLink - Your Verification Code",
         html: `<!DOCTYPE html><html><head><meta charset="utf-8">${styles}</head><body>
 <div class="container">
-  <div class="header"><h1>🔬 LabLink</h1><p>Lab Inventory Management System</p></div>
+  <div class="header"><h1>🔬 LabLink</h1><p>Smart Digital Lab Inventory Management System</p></div>
   <div class="content">
-    <h2>Hi ${data.name}! 👋</h2>
+    <h2>Hi ${data.name}!</h2>
     <p>Your email verification code is:</p>
     <div class="otp-box"><p class="otp-code">${data.otp || "------"}</p></div>
     <div class="warning"><p>⏰ This code expires in 10 minutes. Do not share it with anyone.</p></div>
     <p style="color:#94a3b8;font-size:14px;text-align:center;">If you didn't request this, ignore this email.</p>
   </div>
-  <div class="footer"><p>© 2025 LabLink - Lab Inventory System</p></div>
+  <div class="footer"><p>© 2026 LabLink - Smart Digital Lab Inventory Management System</p></div>
 </div></body></html>`,
       };
 
@@ -109,15 +109,15 @@ const getEmailTemplate = (
         subject: "🔬 LabLink - Verify Your Email Address",
         html: `<!DOCTYPE html><html><head><meta charset="utf-8">${styles}</head><body>
 <div class="container">
-  <div class="header"><h1>🔬 LabLink</h1><p>Lab Inventory Management System</p></div>
+  <div class="header"><h1>🔬 LabLink</h1><p>Smart Digital Lab Inventory Management System</p></div>
   <div class="content">
-    <h2>Welcome, ${data.name}! 👋</h2>
+    <h2>Welcome, ${data.name}!</h2>
     <p>Please verify your email address by clicking the button below:</p>
     <div style="text-align:center;"><a href="${data.confirmationLink}" class="button">✓ Verify My Email</a></div>
     <div class="warning"><p>⏰ This verification link will expire in 24 hours.</p></div>
     <p style="color:#94a3b8;font-size:14px;text-align:center;">If you didn't create an account, you can safely ignore this email.</p>
   </div>
-  <div class="footer"><p>Need help? Contact your administrator</p><p>© 2025 LabLink</p></div>
+  <div class="footer"><p>Need help? Contact your administrator</p><p>© 2026 LabLink</p></div>
 </div></body></html>`,
       };
 

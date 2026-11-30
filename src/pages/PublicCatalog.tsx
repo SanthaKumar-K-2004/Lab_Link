@@ -434,28 +434,25 @@ export default function PublicCatalog() {
   return (
     <div className="min-h-screen bg-background">
       {/* ---- Sticky Header ---- */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="max-w-[1600px] mx-auto flex items-center gap-4 h-16 px-4 lg:px-6">
           {/* Logo */}
           <Link
             to="/"
             className="flex items-center gap-2.5 flex-shrink-0 group"
           >
-            <div className="relative">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-600 rounded-lg opacity-75 group-hover:opacity-100 blur-sm transition-opacity" />
-              <div className="relative flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white">
-                <img
-                  src="/lablink-logo.jpg"
-                  alt="LabLink"
-                  className="h-full w-full object-cover"
-                />
-              </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border border-border">
+              <img
+                src="/lablink-logo.jpg"
+                alt="LabLink"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg font-bold bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent leading-tight">
+              <span className="font-display text-lg font-bold text-foreground leading-tight">
                 LabLink
               </span>
-              <span className="text-[9px] text-blue-500 -mt-0.5 tracking-wider font-medium">
+              <span className="text-[9px] text-primary -mt-0.5 tracking-widest font-semibold uppercase">
                 CATALOG
               </span>
             </div>
@@ -725,26 +722,26 @@ export default function PublicCatalog() {
                   return (
                     <Card
                       key={item.id}
-                      className="group hover:shadow-xl transition-all duration-300 cursor-pointer border-border/50 hover:border-primary/30 overflow-hidden rounded-2xl"
+                      className="group bg-card hover:shadow-md transition-all duration-200 cursor-pointer border border-border hover:border-primary/40 overflow-hidden rounded-xl flex flex-col"
                       onClick={() => navigate(`/catalog/${item.id}`)}
                     >
                       {/* Image */}
-                      <div className="aspect-square bg-gradient-to-br from-muted/50 to-muted relative overflow-hidden">
+                      <div className="aspect-[4/3] bg-white dark:bg-muted/30 relative overflow-hidden border-b border-border/60 p-2">
                         {item.image_url ? (
                           <img
                             src={item.image_url}
                             alt={item.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            className="w-full h-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <FlaskConical className="h-12 w-12 text-muted-foreground/20" />
+                          <div className="w-full h-full flex items-center justify-center bg-muted/40 rounded-lg">
+                            <FlaskConical className="h-10 w-10 text-muted-foreground/25" />
                           </div>
                         )}
                         {/* Status badge */}
                         <div className="absolute top-2.5 right-2.5">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${ss.bg} ${ss.text}`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-sm ${ss.bg} ${ss.text}`}
                           >
                             {ss.label}
                           </span>
@@ -752,70 +749,72 @@ export default function PublicCatalog() {
                         {/* Borrowable tag */}
                         {item.is_borrowable && (
                           <div className="absolute top-2.5 left-2.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500 text-white">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-primary text-primary-foreground shadow-sm">
                               <HandHeart className="h-3 w-3" /> Borrow
                             </span>
                           </div>
                         )}
-                        {/* Hover overlay */}
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                            <div className="bg-white/90 dark:bg-black/90 backdrop-blur-sm rounded-full p-3 shadow-lg">
-                              <Eye className="h-5 w-5 text-foreground" />
-                            </div>
-                          </div>
-                        </div>
                       </div>
 
                       {/* Content */}
-                      <CardContent className="p-3 sm:p-4 space-y-2">
+                      <CardContent className="p-3.5 sm:p-4 space-y-2.5 flex-1 flex flex-col justify-between">
                         <div>
-                          <h3 className="font-semibold text-sm sm:text-base truncate group-hover:text-primary transition-colors">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[11px] font-mono text-muted-foreground truncate">
+                              {item.item_code}
+                            </span>
+                            {item.department?.name && (
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground truncate max-w-[110px]">
+                                {item.department.name}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-semibold text-sm sm:text-base line-clamp-1 group-hover:text-primary transition-colors">
                             {item.name}
                           </h3>
-                          <p className="text-xs text-muted-foreground font-mono truncate">
-                            {item.item_code}
-                          </p>
-                        </div>
-
-                        {item.brand && (
-                          <p className="text-xs text-muted-foreground truncate">
-                            {item.brand}{" "}
-                            {item.model_number && `• ${item.model_number}`}
-                          </p>
-                        )}
-
-                        <div className="flex items-center justify-between">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] border ${conditionColor(item.condition)}`}
-                          >
-                            {item.condition}
-                          </Badge>
-                          <span className="text-xs font-medium text-muted-foreground">
-                            Qty:{" "}
-                            <span className="text-foreground font-semibold">
-                              {item.current_quantity}
-                            </span>
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-1">
-                          {item.category?.name && (
-                            <span className="text-[11px] text-muted-foreground truncate">
-                              {item.category.name}
-                            </span>
+                          {item.brand && (
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                              {item.brand}{" "}
+                              {item.model_number && `· ${item.model_number}`}
+                            </p>
                           )}
-                          {item.safety_level &&
-                            safetyColor(item.safety_level) && (
-                              <Badge
-                                variant="outline"
-                                className={`text-[10px] ${safetyColor(item.safety_level)}`}
-                              >
-                                <Shield className="h-3 w-3 mr-0.5" />{" "}
-                                {item.safety_level}
-                              </Badge>
-                            )}
+                        </div>
+
+                        <div className="space-y-2 pt-1 border-t border-border/50">
+                          <div className="flex items-center justify-between">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] rounded-md border ${conditionColor(item.condition)}`}
+                            >
+                              {item.condition}
+                            </Badge>
+                            <span className="text-xs font-mono text-muted-foreground">
+                              Qty:{" "}
+                              <span className="text-foreground font-bold">
+                                {item.current_quantity}
+                              </span>
+                            </span>
+                          </div>
+
+                          {(item.category?.name || (item.safety_level && safetyColor(item.safety_level))) && (
+                            <div className="flex items-center justify-between gap-1">
+                              {item.category?.name && (
+                                <span className="text-[11px] text-muted-foreground truncate">
+                                  {item.category.name}
+                                </span>
+                              )}
+                              {item.safety_level &&
+                                safetyColor(item.safety_level) && (
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[10px] rounded-md ${safetyColor(item.safety_level)}`}
+                                  >
+                                    <Shield className="h-3 w-3 mr-0.5" />{" "}
+                                    {item.safety_level}
+                                  </Badge>
+                                )}
+                            </div>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -967,17 +966,17 @@ export default function PublicCatalog() {
                   className="h-full w-full object-cover"
                 />
               </div>
-              <span className="font-display text-sm font-bold bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">
+              <span className="font-display text-sm font-bold text-foreground">
                 LabLink
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              © 2025 LabLink. A{" "}
-              <span className="text-blue-500 font-medium">
+              © 2026 LabLink. A{" "}
+              <span className="text-primary font-medium">
                 LabLink Solution
               </span>{" "}
               by{" "}
-              <span className="font-medium bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">
+              <span className="font-medium text-foreground">
                 Alphax Heros
               </span>
             </p>

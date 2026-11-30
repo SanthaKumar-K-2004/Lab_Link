@@ -106,9 +106,12 @@ export function EditUserDialog({
 
       if (data && data.length > 0) {
         setDepartmentId(data[0].department_id);
+      } else {
+        setDepartmentId("none");
       }
     } catch (error) {
       console.error("Error fetching user department:", error);
+      setDepartmentId("none");
     }
   };
 
@@ -123,6 +126,11 @@ export function EditUserDialog({
     setIsSubmitting(true);
 
     try {
+      const normalizedRole = role;
+      // Enforce role-appropriate identifier fields so students never carry stale staff IDs and vice versa
+      const cleanStaffId = normalizedRole === "student" ? null : staffId.trim() || null;
+      const cleanRegisterNumber = normalizedRole === "student" ? registerNumber.trim() || null : null;
+
       // Update profile
       const { error: profileError } = await supabase
         .from("profiles")
@@ -130,8 +138,8 @@ export function EditUserDialog({
           full_name: fullName.trim(),
           phone: phone.trim() || null,
           college_name: collegeName.trim() || null,
-          staff_id: staffId.trim() || null,
-          register_number: registerNumber.trim() || null,
+          staff_id: cleanStaffId,
+          register_number: cleanRegisterNumber,
           is_active: isActive,
           is_verified: isVerified,
         })
@@ -150,7 +158,7 @@ export function EditUserDialog({
       }
 
       // Update or upsert department in user_departments
-      if (departmentId) {
+      if (departmentId && departmentId !== "none") {
         const { data: existingDept } = await supabase
           .from("user_departments")
           .select("id")
@@ -224,7 +232,7 @@ export function EditUserDialog({
           type: "confirmation",
           to: user.email,
           name: fullName,
-          confirmationLink: `${window.location.origin}/auth?confirm=true&email=${encodeURIComponent(user.email)}`,
+          confirmationLink: `${window.location.origin}/auth?confirmed=true&email=${encodeURIComponent(user.email)}`,
         },
       });
 
@@ -382,25 +390,27 @@ export function EditUserDialog({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="staff_id">Staff ID</Label>
-              <Input
-                id="staff_id"
-                value={staffId}
-                onChange={(e) => setStaffId(e.target.value)}
-                placeholder="STF001"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="register_number">Register No.</Label>
-              <Input
-                id="register_number"
-                value={registerNumber}
-                onChange={(e) => setRegisterNumber(e.target.value)}
-                placeholder="21CS001"
-              />
-            </div>
+            {isStudent ? (
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="register_number">Register No. / Student ID</Label>
+                <Input
+                  id="register_number"
+                  value={registerNumber}
+                  onChange={(e) => setRegisterNumber(e.target.value)}
+                  placeholder="21CS001"
+                />
+              </div>
+            ) : (
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="staff_id">Staff ID</Label>
+                <Input
+                  id="staff_id"
+                  value={staffId}
+                  onChange={(e) => setStaffId(e.target.value)}
+                  placeholder="STF001"
+                />
+              </div>
+            )}
           </div>
 
           {/* Role & Department */}

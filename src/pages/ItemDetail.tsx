@@ -353,7 +353,7 @@ function ImageGallery({
       {/* Main Image Container */}
       <div className="relative group">
         <div
-          className="aspect-square w-full rounded-2xl bg-gradient-to-br from-muted/50 to-muted overflow-hidden cursor-zoom-in border border-border/50 shadow-lg"
+          className="aspect-square w-full rounded-2xl bg-white dark:bg-card overflow-hidden cursor-zoom-in border border-border shadow-sm p-3 flex items-center justify-center"
           onClick={() => selectedImage && onImageClick(selectedImage)}
         >
           {selectedImage ? (
@@ -592,6 +592,15 @@ export default function ItemDetailPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [borrowDialogOpen, setBorrowDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("details");
+  const tabsContainerRef = useRef<HTMLDivElement>(null);
+  const [borrowStats, setBorrowStats] = useState({
+    totalRequests: 0,
+    activeBorrows: 0,
+    returnedCount: 0,
+    pendingRequests: 0,
+    maintenanceCount: 0,
+  });
 
   // Role detection
   const userRole = profile?.role || "student";
@@ -608,9 +617,18 @@ export default function ItemDetailPage() {
       fetchUnits();
       if (canViewSensitive) {
         fetchActivityLogs();
+        fetchUsageAnalytics();
       }
     }
   }, [id, canViewSensitive]);
+
+  const jumpToTab = (tabValue: string) => {
+    setActiveTab(tabValue);
+    setMobileMenuOpen(false);
+    setTimeout(() => {
+      tabsContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
 
   useEffect(() => {
     // Subscribe to real-time updates
@@ -701,6 +719,29 @@ export default function ItemDetailPage() {
     }
   };
 
+  const fetchUsageAnalytics = async () => {
+    if (!id) return;
+    const [{ data: reqs }, { count: maintTotal }] = await Promise.all([
+      supabase
+        .from("borrow_requests")
+        .select("status")
+        .eq("item_id", id),
+      supabase
+        .from("maintenance_records")
+        .select("id", { count: "exact", head: true })
+        .eq("item_id", id),
+    ]);
+
+    const list = reqs || [];
+    setBorrowStats({
+      totalRequests: list.length,
+      activeBorrows: list.filter((r) => r.status === "approved").length,
+      returnedCount: list.filter((r) => r.status === "returned").length,
+      pendingRequests: list.filter((r) => r.status === "pending").length,
+      maintenanceCount: maintTotal || 0,
+    });
+  };
+
   const handleDelete = async () => {
     if (
       !confirm(
@@ -753,16 +794,24 @@ export default function ItemDetailPage() {
 
   const printQR = () => {
     if (!qrDataUrl) return;
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const safeName = escapeHtml(item?.name || "Item");
+    const safeCode = escapeHtml(item?.item_code || "");
     const printWindow = window.open("", "_blank");
     if (printWindow) {
       printWindow.document.write(`
         <html>
-          <head><title>QR Code - ${item?.name}</title></head>
+          <head><title>QR Code - ${safeName}</title></head>
           <body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;font-family:system-ui,-apple-system,sans-serif;">
             <div style="padding:32px;border:1px solid #e5e7eb;border-radius:16px;text-align:center;">
               <img src="${qrDataUrl}" alt="QR Code" style="width:200px;height:200px;"/>
-              <p style="margin-top:16px;font-size:12px;color:#6b7280;">${item?.item_code}</p>
-              <p style="font-size:18px;font-weight:600;margin-top:8px;color:#1e293b;">${item?.name}</p>
+              <p style="margin-top:16px;font-size:12px;color:#6b7280;font-family:monospace;">${safeCode}</p>
+              <p style="font-size:18px;font-weight:600;margin-top:8px;color:#1e293b;">${safeName}</p>
             </div>
           </body>
         </html>
@@ -858,10 +907,10 @@ export default function ItemDetailPage() {
       {canViewSensitive && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>
+          <DropdownMenuItem onClick={() => jumpToTab("maintenance")}>
             <Wrench className="h-4 w-4 mr-2" /> Maintenance Log
           </DropdownMenuItem>
-          <DropdownMenuItem>
+          <DropdownMenuItem onClick={() => jumpToTab("history")}>
             <History className="h-4 w-4 mr-2" /> Activity History
           </DropdownMenuItem>
         </>
@@ -970,12 +1019,14 @@ export default function ItemDetailPage() {
                         <Button
                           variant="ghost"
                           className="w-full justify-start"
+                          onClick={() => jumpToTab("maintenance")}
                         >
                           <Wrench className="h-4 w-4 mr-3" /> Maintenance Log
                         </Button>
                         <Button
                           variant="ghost"
                           className="w-full justify-start"
+                          onClick={() => jumpToTab("history")}
                         >
                           <History className="h-4 w-4 mr-3" /> Activity History
                         </Button>
@@ -1077,22 +1128,22 @@ export default function ItemDetailPage() {
             </div>
 
             {/* Title Section - Desktop */}
-            <div className="hidden lg:block p-6 rounded-2xl bg-gradient-to-r from-primary/5 to-primary/10 border border-primary/20">
-              <h1 className="text-3xl font-bold text-foreground mb-2">
+            <div className="hidden lg:block p-6 rounded-2xl bg-card border border-border shadow-sm">
+              <h1 className="text-3xl font-extrabold tracking-tight text-foreground mb-2.5">
                 {item.name}
               </h1>
-              <div className="flex items-center gap-4 flex-wrap">
-                <span className="text-sm text-muted-foreground font-mono bg-muted px-2 py-1 rounded">
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-xs font-semibold text-foreground font-mono bg-muted px-2.5 py-1 rounded-md border border-border">
                   {item.item_code}
                 </span>
                 {item.category && (
-                  <Badge variant="secondary" className="gap-1">
+                  <Badge variant="secondary" className="gap-1 rounded-md">
                     <Tag className="h-3 w-3" />
                     {item.category.name}
                   </Badge>
                 )}
                 {item.department && (
-                  <Badge variant="outline" className="gap-1">
+                  <Badge variant="outline" className="gap-1 rounded-md">
                     <Building2 className="h-3 w-3" />
                     {item.department.name}
                   </Badge>
@@ -1148,7 +1199,8 @@ export default function ItemDetailPage() {
             )}
 
             {/* Tabs for Additional Info */}
-            <Tabs defaultValue="details" className="w-full">
+            <div ref={tabsContainerRef}>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="w-full grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 h-auto p-1 bg-muted/50">
                 <TabsTrigger
                   value="details"
@@ -1439,50 +1491,77 @@ export default function ItemDetailPage() {
                     <CardHeader className="pb-3">
                       <CardTitle className="text-base flex items-center gap-2">
                         <BarChart3 className="h-4 w-4 text-primary" />
-                        Usage Analytics
+                        Usage &amp; Lifecycle Telemetry
                       </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                      <div className="grid grid-cols-3 gap-4 mb-6">
-                        <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 text-center border border-emerald-500/20">
-                          <div className="text-3xl font-bold text-emerald-600">
+                    <CardContent className="space-y-6">
+                      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                        <div className="p-4 rounded-xl bg-emerald-500/10 text-center border border-emerald-500/20">
+                          <div className="font-mono text-2xl sm:text-3xl font-bold text-emerald-600">
                             {availableCount}
                           </div>
                           <div className="text-xs text-muted-foreground mt-1">
-                            Available
+                            Available Units
                           </div>
                         </div>
-                        <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/10 to-blue-500/5 text-center border border-blue-500/20">
-                          <div className="text-3xl font-bold text-blue-600">
+                        <div className="p-4 rounded-xl bg-blue-500/10 text-center border border-blue-500/20">
+                          <div className="font-mono text-2xl sm:text-3xl font-bold text-blue-600">
                             {issuedCount}
                           </div>
                           <div className="text-xs text-muted-foreground mt-1">
-                            Issued
+                            Issued Units
                           </div>
                         </div>
-                        <div className="p-4 rounded-xl bg-gradient-to-br from-amber-500/10 to-amber-500/5 text-center border border-amber-500/20">
-                          <div className="text-3xl font-bold text-amber-600">
+                        <div className="p-4 rounded-xl bg-amber-500/10 text-center border border-amber-500/20">
+                          <div className="font-mono text-2xl sm:text-3xl font-bold text-amber-600">
                             {maintenanceCount}
                           </div>
                           <div className="text-xs text-muted-foreground mt-1">
-                            Maintenance
+                            In Maintenance
                           </div>
                         </div>
                       </div>
-                      <div className="text-center text-muted-foreground py-8 rounded-xl border border-dashed border-border">
-                        <BarChart3 className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                        <p className="font-medium">
-                          📊 Detailed charts coming soon!
-                        </p>
-                        <p className="text-xs mt-1">
-                          Usage trends, borrow history, and more
-                        </p>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-border">
+                        <div className="p-3 rounded-xl border border-border bg-muted/30">
+                          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            Total Requests
+                          </p>
+                          <p className="font-mono text-xl font-bold text-foreground mt-1">
+                            {borrowStats.totalRequests}
+                          </p>
+                        </div>
+                        <div className="p-3 rounded-xl border border-border bg-muted/30">
+                          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            Active Borrows
+                          </p>
+                          <p className="font-mono text-xl font-bold text-primary mt-1">
+                            {borrowStats.activeBorrows}
+                          </p>
+                        </div>
+                        <div className="p-3 rounded-xl border border-border bg-muted/30">
+                          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            Returned
+                          </p>
+                          <p className="font-mono text-xl font-bold text-emerald-600 mt-1">
+                            {borrowStats.returnedCount}
+                          </p>
+                        </div>
+                        <div className="p-3 rounded-xl border border-border bg-muted/30">
+                          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            Service Logs
+                          </p>
+                          <p className="font-mono text-xl font-bold text-amber-600 mt-1">
+                            {borrowStats.maintenanceCount}
+                          </p>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
                 </TabsContent>
               )}
             </Tabs>
+            </div>
           </div>
         </div>
 

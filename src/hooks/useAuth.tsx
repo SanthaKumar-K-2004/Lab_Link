@@ -25,6 +25,7 @@ interface AuthContextType {
   signUp: (email: string, password: string, metadata: UserMetadata) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
 
 interface UserMetadata {
@@ -185,10 +186,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
   };
 
+  const refreshProfile = async () => {
+    if (user?.id) {
+      await fetchProfile(user.id);
+    }
+  };
+
   const userRole = profile?.role ?? null;
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, userRole, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, session, profile, userRole, loading, signUp, signIn, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -36,6 +36,9 @@ import {
   Clock,
   Eye,
   Info,
+  Copy,
+  Check,
+  Share2,
 } from "lucide-react";
 
 /* ---------- types ---------- */
@@ -264,12 +267,46 @@ export default function PublicItemDetail() {
       const safeWidth = Math.min(Math.max(isNaN(calculatedWidth) ? 0 : calculatedWidth, 0), 100);
 
       progressRef.current.style.width = `${safeWidth}%`;
-      progressRef.current.style.backgroundImage =
-        currentQty > minStock
-          ? "linear-gradient(to right, #10b981, #34d399)"
-          : "linear-gradient(to right, #f59e0b, #f87171)";
+      progressRef.current.style.backgroundColor =
+        currentQty > minStock ? "#059669" : "#d97706";
     }
   }, [item]);
+
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!imageZoomOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setImageZoomOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [imageZoomOpen]);
+
+  const handleCopyText = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(label);
+      setTimeout(() => setCopiedKey(null), 1800);
+      toast({ title: `${label} copied`, description: value });
+    } catch {
+      toast({ title: label, description: value });
+    }
+  };
+
+  const handleShareItem = async () => {
+    const shareUrl = window.location.href;
+    try {
+      if (navigator.share && item) {
+        await navigator.share({ title: item.name, url: shareUrl });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({ title: "Item link copied", description: "Ready to paste or share." });
+      }
+    } catch {
+      // User canceled share sheet
+    }
+  };
 
   if (isLoading) {
     return (
@@ -315,79 +352,128 @@ export default function PublicItemDetail() {
   const sc = statusConfig[item.status] || statusConfig.available;
   const StatusIcon = sc.icon;
 
-  /* ---- Info Row Component ---- */
+  /* ---- Precision Spec Tile ---- */
   const InfoRow = ({
     icon: Icon,
     label,
     value,
+    copyable,
   }: {
     icon: React.ElementType;
     label: string;
     value: React.ReactNode;
+    copyable?: string;
   }) =>
     value ? (
-      <div className="flex items-start gap-3 py-3">
-        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
-          <Icon className="h-4 w-4 text-primary" />
+      <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-border/80">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground">
+            <Icon className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              {label}
+            </p>
+            <p className="text-sm font-semibold text-foreground mt-0.5 break-words">
+              {value}
+            </p>
+          </div>
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="text-sm font-medium text-foreground mt-0.5">{value}</p>
-        </div>
+        {copyable && (
+          <button
+            type="button"
+            onClick={() => handleCopyText(label, copyable)}
+            className="text-muted-foreground hover:text-foreground p-1 rounded-md shrink-0"
+            title={`Copy ${label}`}
+          >
+            {copiedKey === label ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
       </div>
     ) : null;
 
+  const maxBorrowable =
+    item.current_quantity > 1
+      ? Math.max(1, Math.floor(item.current_quantity / 2))
+      : item.current_quantity;
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50/60 dark:bg-background">
       <Header />
 
-      <div className="max-w-6xl mx-auto px-4 lg:px-6 py-6">
-        {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
-          <Link
-            to="/catalog"
-            className="hover:text-foreground transition-colors"
-          >
-            Catalog
-          </Link>
-          <span>/</span>
-          {item.category?.name && (
-            <>
-              <Link
-                to={`/catalog?cat=${item.category_id}`}
-                className="hover:text-foreground transition-colors"
-              >
-                {item.category.name}
-              </Link>
-              <span>/</span>
-            </>
-          )}
-          <span className="text-foreground font-medium truncate">
-            {item.name}
-          </span>
-        </nav>
+      <div className="max-w-6xl mx-auto px-4 lg:px-6 py-6 sm:py-8">
+        {/* Top bar: Breadcrumb + Share */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <nav className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Link
+              to="/catalog"
+              className="hover:text-foreground transition-colors font-medium"
+            >
+              Catalog
+            </Link>
+            <span>/</span>
+            {item.category?.name && (
+              <>
+                <Link
+                  to={`/catalog?cat=${item.category_id}`}
+                  className="hover:text-foreground transition-colors"
+                >
+                  {item.category.name}
+                </Link>
+                <span>/</span>
+              </>
+            )}
+            <span className="text-foreground font-semibold truncate max-w-[200px] sm:max-w-xs">
+              {item.name}
+            </span>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-lg"
+              onClick={() => navigate("/catalog")}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-lg"
+              onClick={handleShareItem}
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Share
+            </Button>
+          </div>
+        </div>
 
         {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-          {/* ---- Left: Image Gallery ---- */}
-          <div className="space-y-4">
-            {/* Main Image */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
+          {/* ---- Left: Hardware Stage Image Gallery (5 cols) ---- */}
+          <div className="lg:col-span-5 space-y-4">
             <div className="relative group">
               <div
-                className="aspect-square w-full rounded-2xl bg-gradient-to-br from-muted/50 to-muted overflow-hidden cursor-zoom-in border border-border/50 shadow-lg"
+                className="aspect-square w-full rounded-2xl bg-white dark:bg-card overflow-hidden cursor-zoom-in border border-border shadow-sm p-3 sm:p-4 flex items-center justify-center"
                 onClick={() => selectedImage && setImageZoomOpen(true)}
               >
                 {selectedImage ? (
                   <img
                     src={selectedImage}
                     alt={item.name}
-                    className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                    className="w-full h-full object-contain rounded-xl transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground/30">
-                    <FlaskConical className="h-24 w-24 mb-4" />
+                  <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground/30 bg-muted/40 rounded-xl">
+                    <FlaskConical className="h-20 w-20 mb-3" />
                     <span className="text-sm font-medium">
-                      No Image Available
+                      No Photograph Available
                     </span>
                   </div>
                 )}
@@ -401,7 +487,7 @@ export default function PublicItemDetail() {
                         e.stopPropagation();
                         handlePrev();
                       }}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 backdrop-blur-sm text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/60"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-slate-900"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
@@ -458,93 +544,139 @@ export default function PublicItemDetail() {
             )}
           </div>
 
-          {/* ---- Right: Item Details ---- */}
-          <div className="space-y-6">
-            {/* Title + Status */}
-            <div>
-              <div className="flex items-center gap-2 flex-wrap mb-2">
+          {/* ---- Right: Item Details & Actions (7 cols) ---- */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Header Block */}
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-sm space-y-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${sc.color}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${sc.color}`}
                 >
                   <StatusIcon className="h-3.5 w-3.5" />
                   {sc.label}
                 </span>
                 <Badge
                   variant="outline"
-                  className={`capitalize ${conditionColors[item.condition] || ""}`}
+                  className={`capitalize rounded-md ${conditionColors[item.condition] || ""}`}
                 >
-                  {item.condition}
+                  Condition: {item.condition}
                 </Badge>
+                {item.department?.name && (
+                  <Badge variant="secondary" className="rounded-md gap-1">
+                    <Building2 className="h-3 w-3" />
+                    {item.department.name}
+                  </Badge>
+                )}
                 {item.safety_level && safetyColors[item.safety_level] && (
                   <Badge
                     variant="outline"
-                    className={`${safetyColors[item.safety_level]} gap-1`}
+                    className={`rounded-md ${safetyColors[item.safety_level]} gap-1`}
                   >
                     <Shield className="h-3 w-3" /> {item.safety_level}
                   </Badge>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground leading-tight">
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground leading-tight">
                 {item.name}
               </h1>
-              <p className="text-sm text-muted-foreground font-mono mt-1">
-                {item.item_code}
-              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleCopyText("Item Code", item.item_code)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/60 px-2.5 py-1 text-xs font-mono font-semibold text-foreground hover:bg-muted transition-colors"
+                  title="Copy Item Code"
+                >
+                  <span>{item.item_code}</span>
+                  {copiedKey === "Item Code" ? (
+                    <Check className="h-3 w-3 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-muted-foreground" />
+                  )}
+                </button>
+                {item.brand && (
+                  <span className="text-xs text-muted-foreground">
+                    {item.brand}
+                    {item.model_number ? ` · ${item.model_number}` : ""}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Description */}
             {item.description && (
-              <div>
-                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-2">
-                  <Info className="h-4 w-4 text-primary" /> Description
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2 mb-2">
+                  <Info className="h-3.5 w-3.5 text-primary" /> Instrument Overview
                 </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-line">
                   {item.description}
                 </p>
               </div>
             )}
 
-            {/* Availability Card */}
-            <Card className="border-border/50 overflow-hidden">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-3">
+            {/* Availability & Borrowability Readout */}
+            <Card className="border-border shadow-sm overflow-hidden rounded-2xl">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-center justify-between">
                   <h3 className="font-semibold text-foreground flex items-center gap-2">
-                    <Package className="h-4 w-4 text-primary" /> Availability
+                    <Package className="h-4 w-4 text-primary" /> Stock &amp; Borrow Allocation
                   </h3>
-                  <span className="text-2xl font-bold text-primary">
-                    {item.current_quantity}
+                  <span className="text-xs font-mono text-muted-foreground uppercase">
+                    Unit: {item.unit || "pcs"}
                   </span>
                 </div>
-                <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                  <span>
-                    Unit:{" "}
-                    <span className="text-foreground font-medium">
-                      {item.unit || "pcs"}
-                    </span>
-                  </span>
-                  <span>•</span>
-                  <span>
-                    Min Stock:{" "}
-                    <span className="text-foreground font-medium">
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-border bg-muted/40 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      In Stock
+                    </p>
+                    <p className="font-mono text-2xl font-bold text-foreground mt-0.5">
+                      {item.current_quantity}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-muted/40 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Max Borrow
+                    </p>
+                    <p className="font-mono text-2xl font-bold text-primary mt-0.5">
+                      {item.is_borrowable ? maxBorrowable : 0}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-muted/40 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Min Reserve
+                    </p>
+                    <p className="font-mono text-2xl font-bold text-foreground mt-0.5">
                       {item.reorder_threshold ?? item.minimum_quantity ?? 0}
-                    </span>
-                  </span>
+                    </p>
+                  </div>
                 </div>
-                {/* Progress */}
-                <div className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
-                  <div
-                    ref={progressRef}
-                    className="h-full rounded-full transition-all bg-primary"
-                  />
+
+                {/* Clean Solid Stock Bar */}
+                <div>
+                  <div className="h-2 bg-muted rounded-full overflow-hidden">
+                    <div
+                      ref={progressRef}
+                      className="h-full rounded-full transition-all"
+                    />
+                  </div>
+                  {item.is_borrowable && item.current_quantity > 1 && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Students may request up to 50% of available stock ({maxBorrowable} {item.unit || "pcs"}) per request.
+                    </p>
+                  )}
                 </div>
               </CardContent>
             </Card>
 
-            {/* Borrow Button */}
-            {item.is_borrowable && (
+            {/* Primary Borrow Action */}
+            {item.is_borrowable ? (
               <Button
                 size="lg"
-                className="w-full gap-3 h-14 text-base bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 shadow-lg shadow-blue-500/25 rounded-xl"
+                className="w-full gap-2.5 h-12 text-base font-semibold rounded-xl"
                 disabled={
                   item.status !== "available" || item.current_quantity <= 0
                 }
@@ -552,7 +684,7 @@ export default function PublicItemDetail() {
               >
                 {user ? (
                   <>
-                    <HandHeart className="h-5 w-5" /> Borrow This Item
+                    <HandHeart className="h-5 w-5" /> Request to Borrow
                   </>
                 ) : (
                   <>
@@ -560,26 +692,24 @@ export default function PublicItemDetail() {
                   </>
                 )}
               </Button>
-            )}
-            {!item.is_borrowable && (
-              <div className="p-4 rounded-xl bg-muted/50 border border-border/50 text-center">
+            ) : (
+              <div className="p-4 rounded-xl bg-muted/60 border border-border text-center">
                 <p className="text-sm text-muted-foreground">
                   This item is{" "}
                   <span className="font-semibold text-foreground">
-                    not available for borrowing
-                  </span>
+                    restricted to in-lab use
+                  </span>{" "}
+                  and cannot be borrowed externally.
                 </p>
               </div>
             )}
 
-            <Separator />
-
-            {/* Details Grid */}
+            {/* Technical Specifications Grid */}
             <div>
-              <h3 className="text-sm font-semibold text-foreground mb-3">
-                Item Details
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                Technical Specifications &amp; Location
               </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:gap-x-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <InfoRow
                   icon={Tag}
                   label="Category"
@@ -595,19 +725,21 @@ export default function PublicItemDetail() {
                   label="Item Type"
                   value={item.item_type}
                 />
-                <InfoRow icon={Store} label="Brand" value={item.brand} />
+                <InfoRow icon={Store} label="Manufacturer / Brand" value={item.brand} />
                 <InfoRow
                   icon={Barcode}
                   label="Model Number"
                   value={item.model_number}
+                  copyable={item.model_number || undefined}
                 />
                 <InfoRow
                   icon={Hash}
                   label="Serial Number"
                   value={item.serial_number}
+                  copyable={item.serial_number || undefined}
                 />
-                <InfoRow icon={Ruler} label="Unit" value={item.unit} />
-                <InfoRow icon={MapPin} label="Location" value={getLocation()} />
+                <InfoRow icon={Ruler} label="Unit of Measure" value={item.unit} />
+                <InfoRow icon={MapPin} label="Lab / Cabinet" value={getLocation()} />
                 <InfoRow
                   icon={Calendar}
                   label="Purchase Date"
@@ -728,30 +860,24 @@ export default function PublicItemDetail() {
       )}
 
       {/* Footer */}
-      <footer className="border-t border-border/50 bg-muted/30 mt-12">
-        <div className="max-w-6xl mx-auto px-4 lg:px-6 py-8">
+      <footer className="border-t border-border bg-card mt-14">
+        <div className="max-w-6xl mx-auto px-4 lg:px-6 py-7">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden bg-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden bg-white border border-border">
                 <img
                   src="/lablink-logo.jpg"
                   alt="LabLink"
                   className="h-full w-full object-cover"
                 />
               </div>
-              <span className="font-display text-sm font-bold bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">
+              <span className="font-display text-sm font-bold text-foreground">
                 LabLink
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              © 2025 LabLink. A{" "}
-              <span className="text-blue-500 font-medium">
-                LabLink Solution
-              </span>{" "}
-              by{" "}
-              <span className="font-medium bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">
-                Alphax Heros
-              </span>
+              © 2026 LabLink. A <span className="text-primary font-medium">LabLink Solution</span> by{" "}
+              <span className="font-medium text-foreground">Alphax Heros</span>
             </p>
           </div>
         </div>
@@ -764,24 +890,21 @@ export default function PublicItemDetail() {
 function Header() {
   const { user } = useAuth();
   return (
-    <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
       <div className="max-w-6xl mx-auto flex items-center justify-between h-16 px-4 lg:px-6">
         <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="relative">
-            <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-600 rounded-lg opacity-75 group-hover:opacity-100 blur-sm transition-opacity" />
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white">
-              <img
-                src="/lablink-logo.jpg"
-                alt="LabLink"
-                className="h-full w-full object-cover"
-              />
-            </div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border border-border">
+            <img
+              src="/lablink-logo.jpg"
+              alt="LabLink"
+              className="h-full w-full object-cover"
+            />
           </div>
           <div className="flex flex-col">
-            <span className="font-display text-lg font-bold bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent leading-tight">
+            <span className="font-display text-lg font-bold text-foreground leading-tight">
               LabLink
             </span>
-            <span className="text-[9px] text-blue-500 -mt-0.5 tracking-wider font-medium">
+            <span className="text-[9px] text-primary -mt-0.5 tracking-widest font-semibold uppercase">
               CATALOG
             </span>
           </div>

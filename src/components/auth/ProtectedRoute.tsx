@@ -18,6 +18,7 @@ export function ProtectedRoute({
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
   const [userRole, setUserRole] = useState<AppRole | null>(null);
+  const [isAccountDisabled, setIsAccountDisabled] = useState(false);
   const [roleLoading, setRoleLoading] = useState(true);
 
   useEffect(() => {
@@ -28,17 +29,31 @@ export function ProtectedRoute({
       }
 
       try {
-        const { data, error } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", user.id)
-          .maybeSingle();
+        const [{ data: roleData, error: roleError }, { data: profileData }] = await Promise.all([
+          supabase
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+          supabase
+            .from("profiles")
+            .select("is_active")
+            .eq("id", user.id)
+            .maybeSingle(),
+        ]);
 
-        if (error) {
-          console.error("Error fetching user role:", error);
-          setUserRole("student"); // Default to student
+        if (profileData && profileData.is_active === false) {
+          await supabase.auth.signOut();
+          setIsAccountDisabled(true);
+          setRoleLoading(false);
+          return;
+        }
+
+        if (roleError) {
+          console.error("Error fetching user role:", roleError);
+          setUserRole("student");
         } else {
-          setUserRole((data?.role as AppRole) || "student");
+          setUserRole((roleData?.role as AppRole) || "student");
         }
       } catch (err) {
         console.error("Error:", err);
@@ -67,8 +82,8 @@ export function ProtectedRoute({
     );
   }
 
-  // Redirect to auth if not logged in
-  if (!user) {
+  // Redirect to auth if not logged in or if account deactivated
+  if (!user || isAccountDisabled) {
     return <Navigate to="/auth" state={{ from: location }} replace />;
   }
 

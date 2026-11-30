@@ -151,7 +151,7 @@ export default function DamageReports() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setReports((data as DamageReport[]) || []);
+      setReports((data as unknown as DamageReport[]) || []);
     } catch (error: any) {
       toast({
         variant: "destructive",

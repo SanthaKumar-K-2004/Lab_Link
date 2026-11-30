@@ -177,8 +177,8 @@ export default function UsersPage() {
       return;
     }
 
-    if (newUser.password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (newUser.password.length < 8) {
+      toast.error("Password must be at least 8 characters");
       return;
     }
 
@@ -345,7 +345,7 @@ export default function UsersPage() {
           type: "confirmation",
           to: userEmail,
           name: userName,
-          confirmationLink: `${window.location.origin}/auth?confirm=true&email=${encodeURIComponent(userEmail)}`,
+          confirmationLink: `${window.location.origin}/auth?confirmed=true&email=${encodeURIComponent(userEmail)}`,
         },
       });
 
@@ -368,9 +368,12 @@ export default function UsersPage() {
 
 
   const filteredUsers = users.filter((user) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      user.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase());
+      user.full_name.toLowerCase().includes(q) ||
+      user.email.toLowerCase().includes(q) ||
+      (user.staff_id || "").toLowerCase().includes(q) ||
+      (user.register_number || "").toLowerCase().includes(q);
     const matchesRole = roleFilter === "all" || user.role === roleFilter;
     return matchesSearch && matchesRole;
   });
@@ -725,8 +728,10 @@ export default function UsersPage() {
                             </div>
                           </TableCell>
                           <TableCell className="hidden lg:table-cell">
-                            <span className="text-sm text-muted-foreground">
-                              {user.staff_id || user.register_number || "-"}
+                            <span className="text-sm font-mono text-muted-foreground">
+                              {user.role === "student"
+                                ? user.register_number || "-"
+                                : user.staff_id || "-"}
                             </span>
                           </TableCell>
                           <TableCell>

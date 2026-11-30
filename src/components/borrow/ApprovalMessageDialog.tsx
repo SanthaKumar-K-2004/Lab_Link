@@ -169,7 +169,7 @@ export function ApprovalMessageDialog({
         (trimmedInstructions ? `💬 Instructions: ${trimmedInstructions}` : "");
 
       // Step 2: Update stock, issue record, and create borrow message in parallel
-      const followUpOps: Promise<unknown>[] = [
+      const followUpOps: PromiseLike<unknown>[] = [
         supabase.from("borrow_messages").insert({
           borrow_request_id: requestId,
           sender_id: user.id,
