@@ -180,3 +180,45 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.sync_my_email_verification() TO authenticated;
+
+-- 5. Clean up any existing student profiles that inherited a placeholder staff_id
+UPDATE public.profiles p
+SET staff_id = NULL
+FROM public.user_roles ur
+WHERE ur.user_id = p.id
+  AND ur.role = 'student'
+  AND p.staff_id IS NOT NULL;
+
+-- 6. Storage bucket 'return-images' for student return photo verification (safe MIME & size limits)
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'return-images',
+  'return-images',
+  true,
+  5242880,
+  ARRAY['image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = 5242880,
+  allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp'];
+
+DROP POLICY IF EXISTS "Public can view return images" ON storage.objects;
+CREATE POLICY "Public can view return images"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'return-images');
+
+DROP POLICY IF EXISTS "Authenticated users can upload return images" ON storage.objects;
+CREATE POLICY "Authenticated users can upload return images"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (bucket_id = 'return-images');
+
+DROP POLICY IF EXISTS "Staff can delete return images" ON storage.objects;
+CREATE POLICY "Staff can delete return images"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (
+    bucket_id = 'return-images'
+    AND (owner = (SELECT auth.uid()) OR public.is_admin_or_staff((SELECT auth.uid())))
+  );
