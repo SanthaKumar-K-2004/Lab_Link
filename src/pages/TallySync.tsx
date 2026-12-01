@@ -31,6 +31,7 @@ import {
   ArrowUpDown,
   AlertCircle,
   FlaskConical,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -39,6 +40,7 @@ import {
   syncGodowns,
   syncCostCenters,
   syncBatchItems,
+  exportMastersXmlBundle,
   getSyncStats,
   getSyncLogs,
   getSyncMappings,
@@ -53,6 +55,7 @@ export default function TallySync() {
   const [logs, setLogs] = useState<any[]>([]);
   const [mappings, setMappings] = useState<any[]>([]);
   const [syncing, setSyncing] = useState<string | null>(null);
+  const [exportingXml, setExportingXml] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -143,6 +146,29 @@ export default function TallySync() {
     }
   };
 
+  const handleDownloadMastersXml = async () => {
+    setExportingXml(true);
+    try {
+      const xml = await exportMastersXmlBundle(config?.company_name);
+      const blob = new Blob([xml], { type: "application/xml" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `lablink_tally_masters_${new Date().toISOString().slice(0, 10)}.xml`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(
+        "TallyPrime Masters XML downloaded! Import via Gateway of Tally → Import → Masters.",
+      );
+    } catch (err: any) {
+      toast.error(`Failed to export XML: ${err.message}`);
+    } finally {
+      setExportingXml(false);
+    }
+  };
+
   const getSyncStatusBadge = (status: string) => {
     switch (status) {
       case "synced":
@@ -230,12 +256,26 @@ export default function TallySync() {
               Tally Integration Not Configured
             </h3>
             <p className="text-muted-foreground mb-4">
-              Please configure and enable TallyPrime connection in Settings
-              before syncing data.
+              Configure a local HTTP or HTTPS tunnel connection in Settings for
+              live sync, or download a Masters XML bundle for manual import.
             </p>
-            <Button onClick={() => (window.location.href = "/settings")}>
-              Go to Settings
-            </Button>
+            <div className="flex flex-wrap gap-2 justify-center">
+              <Button onClick={() => (window.location.href = "/settings")}>
+                Go to Settings
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleDownloadMastersXml}
+                disabled={exportingXml}
+              >
+                {exportingXml ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Download Tally XML
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </DashboardLayout>
@@ -248,31 +288,49 @@ export default function TallySync() {
       subtitle="Sync master data with TallyPrime"
     >
       <div className="space-y-6">
-        {/* Sync All Button */}
-        <div className="flex justify-between items-center">
+        {/* Sync All & Offline Export Bar */}
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <div>
             <p className="text-sm text-muted-foreground">
               Connected to{" "}
               <strong>{config.company_name || "TallyPrime"}</strong> at{" "}
-              {config.host}:{config.port}
+              {config.host}
+              {!config.host.trim().toLowerCase().startsWith("https://") &&
+              !config.host.includes(":")
+                ? `:${config.port}`
+                : ""}
             </p>
           </div>
-          <Button
-            onClick={handleSyncAll}
-            disabled={syncing !== null}
-            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
-          >
-            {syncing ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : (
-              <RefreshCw className="h-4 w-4 mr-2" />
-            )}
-            Sync All to Tally
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={handleDownloadMastersXml}
+              disabled={exportingXml}
+            >
+              {exportingXml ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Download className="h-4 w-4 mr-2" />
+              )}
+              Download Tally XML
+            </Button>
+            <Button
+              onClick={handleSyncAll}
+              disabled={syncing !== null}
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+            >
+              {syncing ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" />
+              )}
+              Sync All to Tally
+            </Button>
+          </div>
         </div>
 
         {/* Sync Category Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {syncCategories.map((cat) => {
             const catStats = stats?.[cat.key] || {
               total: 0,

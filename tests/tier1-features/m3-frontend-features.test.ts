@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { mockSupabase } from "../mocks/supabaseMock";
 
-describe("Milestone 3: Frontend Inventory, QR, Kiosk, Repairs & Dashboard Fixes", () => {
+describe("Milestone 3: Frontend Inventory, QR, Repairs & Dashboard Fixes", () => {
   beforeEach(() => {
     mockSupabase.reset();
   });
@@ -161,7 +161,7 @@ describe("Milestone 3: Frontend Inventory, QR, Kiosk, Repairs & Dashboard Fixes"
     });
   });
 
-  describe("5. KioskMode Self-Service RPC Integration", () => {
+  describe("5. Self-Service Checkout & Return RPC Integration", () => {
     it("successfully checks out an item via kiosk_checkout RPC", async () => {
       mockSupabase.setCurrentUser("user-student-1");
 

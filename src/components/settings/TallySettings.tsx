@@ -140,16 +140,20 @@ export function TallySettings() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="tally-host">Host</Label>
+              <Label htmlFor="tally-host">Host or HTTPS Tunnel URL</Label>
               <Input
                 id="tally-host"
                 value={config.host}
                 onChange={(e) => setConfig({ ...config, host: e.target.value })}
-                placeholder="localhost"
+                placeholder="localhost or https://tally.example.com"
               />
+              <p className="text-[11px] text-muted-foreground">
+                Use <code>localhost</code> for local HTTP or an{" "}
+                <code>https://</code> tunnel URL for cloud deployments.
+              </p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="tally-port">Port</Label>
+              <Label htmlFor="tally-port">Port (HTTP only)</Label>
               <Input
                 id="tally-port"
                 type="number"
@@ -161,6 +165,7 @@ export function TallySettings() {
                   })
                 }
                 placeholder="9000"
+                disabled={config.host.trim().toLowerCase().startsWith("https://")}
               />
             </div>
             <div className="space-y-2">
@@ -175,6 +180,20 @@ export function TallySettings() {
               />
             </div>
           </div>
+
+          {typeof window !== "undefined" &&
+            window.location.protocol === "https:" &&
+            !config.host.trim().toLowerCase().startsWith("https://") && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                Browser security (Mixed Content + CORS) blocks direct{" "}
+                <code>http://localhost</code> calls from an HTTPS site. To sync
+                live from this web URL, expose Tally via an HTTPS reverse proxy
+                / Cloudflare Tunnel (with CORS headers) and paste its{" "}
+                <code>https://</code> URL above — or use{" "}
+                <strong>Download Tally XML</strong> on Tally Sync &amp; Purchase
+                Orders for direct manual import into TallyPrime.
+              </div>
+            )}
 
           <div className="flex gap-3">
             <Button onClick={handleSave} disabled={saving}>
@@ -231,8 +250,9 @@ export function TallySettings() {
             </span>
             <p>
               Open TallyPrime → Press <strong>F1 (Help)</strong> →{" "}
-              <strong>Settings</strong> →{" "}
-              <strong>Advanced Configuration</strong>
+              <strong>Settings</strong> → <strong>Connectivity</strong> →{" "}
+              <strong>Client/Server configuration</strong> and enable XML/HTTP
+              port <strong>9000</strong>.
             </p>
           </div>
           <div className="flex items-start gap-2">
@@ -240,8 +260,10 @@ export function TallySettings() {
               2
             </span>
             <p>
-              Enable <strong>"Allow Remote Access"</strong> and set the{" "}
-              <strong>port to 9000</strong> (default)
+              For HTTPS cloud deployments, expose localhost:9000 via an{" "}
+              <strong>HTTPS tunnel + CORS proxy</strong> (e.g., Cloudflare
+              Tunnel / Nginx) and enter the <code>https://</code> URL in Host,{" "}
+              or use offline XML export.
             </p>
           </div>
           <div className="flex items-start gap-2">
@@ -249,8 +271,8 @@ export function TallySettings() {
               3
             </span>
             <p>
-              Enter your <strong>Company Name</strong> exactly as it appears in
-              TallyPrime
+              Enter your exact <strong>Company Name</strong> (sent as{" "}
+              <code>SVCURRENTCOMPANY</code> in every XML payload).
             </p>
           </div>
           <div className="flex items-start gap-2">
@@ -258,8 +280,9 @@ export function TallySettings() {
               4
             </span>
             <p>
-              Click <strong>"Test Connection"</strong> to verify everything
-              works
+              Click <strong>"Test Connection"</strong> to verify live sync, or
+              export <code>.xml</code> files from <strong>Tally Sync</strong>{" "}
+              for direct import in TallyPrime.
             </p>
           </div>
         </CardContent>

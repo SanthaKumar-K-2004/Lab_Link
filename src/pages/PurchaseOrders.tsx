@@ -57,6 +57,7 @@ import { format } from "date-fns";
 import { useAuth } from "@/hooks/useAuth";
 import {
   createPurchaseVoucher,
+  exportPurchaseVoucherXml,
   getTallyConfig,
   checkBudgetBalance,
   type TallyConfig,
@@ -373,6 +374,31 @@ export default function PurchaseOrders() {
     }
   };
 
+  const handleDownloadVoucherXml = async (po: PurchaseOrder) => {
+    try {
+      const exported = await exportPurchaseVoucherXml(
+        po.id,
+        tallyConfig?.company_name,
+      );
+      if (!exported) {
+        toast.error("Failed to build Tally Purchase Voucher XML");
+        return;
+      }
+      const blob = new Blob([exported.xml], { type: "application/xml" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tally_voucher_${exported.poNumber}.xml`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Tally Voucher XML downloaded for ${exported.poNumber}`);
+    } catch (err: any) {
+      toast.error(`Failed to export voucher XML: ${err.message}`);
+    }
+  };
+
   const handleDownloadEInvoice = async (po: PurchaseOrder) => {
     try {
       // Fetch PO items
@@ -420,8 +446,11 @@ export default function PurchaseOrders() {
         sellerName: vendorData?.name || "Vendor",
         sellerAddress: vendorData?.address || "",
         sellerState: vendorData?.state || "",
-        sellerStateCode: vendorData?.state_code || "",
-        buyerGstin: "", // Your org GSTIN — to be configured
+        sellerStateCode:
+          vendorData?.state_code ||
+          (vendorData?.gstin ? String(vendorData.gstin).slice(0, 2) : ""),
+        sellerPincode: vendorData?.pincode || "",
+        buyerGstin: "", // Configure institution GSTIN before IRP upload
         buyerName: tallyConfig?.company_name || "Lab",
         buyerAddress: "",
         buyerState: "",
@@ -685,6 +714,18 @@ export default function PurchaseOrders() {
                                     <Send className="h-3 w-3 mr-1" />
                                   )}
                                   Push to Tally
+                                </Button>
+                              )}
+                              {(po.status === "approved" ||
+                                po.status === "sent_to_tally") && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleDownloadVoucherXml(po)}
+                                  title="Download Tally Purchase Voucher XML"
+                                >
+                                  <Download className="h-3 w-3 mr-1" />
+                                  Tally XML
                                 </Button>
                               )}
                               {po.tally_sync_status === "synced" && (

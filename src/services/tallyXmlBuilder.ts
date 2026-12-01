@@ -11,6 +11,8 @@ export interface TallyStockItem {
   gstRate?: number;
   openingBalance?: number;
   openingRate?: number;
+  companyName?: string;
+  action?: "Create" | "Alter";
 }
 
 export interface TallyLedger {
@@ -24,17 +26,23 @@ export interface TallyLedger {
   phone?: string;
   email?: string;
   creditLimit?: number;
+  companyName?: string;
+  action?: "Create" | "Alter";
 }
 
 export interface TallyGodown {
   name: string;
   parent?: string;
   address?: string;
+  companyName?: string;
+  action?: "Create" | "Alter";
 }
 
 export interface TallyCostCenter {
   name: string;
   parent?: string;
+  companyName?: string;
+  action?: "Create" | "Alter";
 }
 
 export interface TallyPurchaseVoucher {
@@ -51,6 +59,7 @@ export interface TallyPurchaseVoucher {
   sgstAmount?: number;
   igstAmount?: number;
   costCenter?: string;
+  companyName?: string;
 }
 
 export interface TallyPurchaseItem {
@@ -71,6 +80,7 @@ export interface TallyStockJournal {
   sourceItems: TallyJournalItem[];
   destinationItems: TallyJournalItem[];
   costCenter?: string;
+  companyName?: string;
 }
 
 export interface TallyJournalItem {
@@ -95,6 +105,13 @@ function escapeXml(str: string): string {
     .replace(/'/g, "&apos;");
 }
 
+function buildCompanyTag(companyName?: string): string {
+  const trimmed = companyName?.trim();
+  return trimmed
+    ? `<SVCURRENTCOMPANY>${escapeXml(trimmed)}</SVCURRENTCOMPANY>`
+    : "<SVCURRENTCOMPANY/>";
+}
+
 // ==========================================
 // Date formatting: YYYYMMDD
 // ==========================================
@@ -109,25 +126,10 @@ export function formatTallyDate(date: string | Date): string {
 // ==========================================
 // Stock Item XML
 // ==========================================
-export function buildStockItemXml(item: TallyStockItem): string {
-  return `<ENVELOPE>
-  <HEADER>
-    <VERSION>1</VERSION>
-    <TALLYREQUEST>Import</TALLYREQUEST>
-    <TYPE>Data</TYPE>
-    <ID>All Masters</ID>
-  </HEADER>
-  <BODY>
-    <IMPORTDATA>
-      <REQUESTDESC>
-        <REPORTNAME>All Masters</REPORTNAME>
-        <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
-        </STATICVARIABLES>
-      </REQUESTDESC>
-      <REQUESTDATA>
-        <TALLYMESSAGE>
-          <STOCKITEM NAME="${escapeXml(item.name)}" ACTION="Create">
+export function buildStockItemMessage(item: TallyStockItem): string {
+  const action = item.action || "Create";
+  return `        <TALLYMESSAGE>
+          <STOCKITEM NAME="${escapeXml(item.name)}" ACTION="${action}">
             <NAME.LIST>
               <NAME>${escapeXml(item.name)}</NAME>
             </NAME.LIST>
@@ -151,17 +153,10 @@ export function buildStockItemXml(item: TallyStockItem): string {
                 : ""
             }
           </STOCKITEM>
-        </TALLYMESSAGE>
-      </REQUESTDATA>
-    </IMPORTDATA>
-  </BODY>
-</ENVELOPE>`;
+        </TALLYMESSAGE>`;
 }
 
-// ==========================================
-// Ledger (Vendor/Supplier) XML
-// ==========================================
-export function buildLedgerXml(ledger: TallyLedger): string {
+export function buildStockItemXml(item: TallyStockItem): string {
   return `<ENVELOPE>
   <HEADER>
     <VERSION>1</VERSION>
@@ -174,12 +169,24 @@ export function buildLedgerXml(ledger: TallyLedger): string {
       <REQUESTDESC>
         <REPORTNAME>All Masters</REPORTNAME>
         <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
+          ${buildCompanyTag(item.companyName)}
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
-        <TALLYMESSAGE>
-          <LEDGER NAME="${escapeXml(ledger.name)}" ACTION="Create">
+${buildStockItemMessage(item)}
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+}
+
+// ==========================================
+// Ledger (Vendor/Supplier) XML
+// ==========================================
+export function buildLedgerMessage(ledger: TallyLedger): string {
+  const action = ledger.action || "Create";
+  return `        <TALLYMESSAGE>
+          <LEDGER NAME="${escapeXml(ledger.name)}" ACTION="${action}">
             <NAME.LIST>
               <NAME>${escapeXml(ledger.name)}</NAME>
             </NAME.LIST>
@@ -200,17 +207,10 @@ export function buildLedgerXml(ledger: TallyLedger): string {
             ${ledger.email ? `<LEDGEREMAIL>${escapeXml(ledger.email)}</LEDGEREMAIL>` : ""}
             ${ledger.creditLimit ? `<CREDITLIMIT>${ledger.creditLimit}</CREDITLIMIT>` : ""}
           </LEDGER>
-        </TALLYMESSAGE>
-      </REQUESTDATA>
-    </IMPORTDATA>
-  </BODY>
-</ENVELOPE>`;
+        </TALLYMESSAGE>`;
 }
 
-// ==========================================
-// Godown (Lab Location) XML
-// ==========================================
-export function buildGodownXml(godown: TallyGodown): string {
+export function buildLedgerXml(ledger: TallyLedger): string {
   return `<ENVELOPE>
   <HEADER>
     <VERSION>1</VERSION>
@@ -223,12 +223,24 @@ export function buildGodownXml(godown: TallyGodown): string {
       <REQUESTDESC>
         <REPORTNAME>All Masters</REPORTNAME>
         <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
+          ${buildCompanyTag(ledger.companyName)}
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
-        <TALLYMESSAGE>
-          <GODOWN NAME="${escapeXml(godown.name)}" ACTION="Create">
+${buildLedgerMessage(ledger)}
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+}
+
+// ==========================================
+// Godown (Lab Location) XML
+// ==========================================
+export function buildGodownMessage(godown: TallyGodown): string {
+  const action = godown.action || "Create";
+  return `        <TALLYMESSAGE>
+          <GODOWN NAME="${escapeXml(godown.name)}" ACTION="${action}">
             <NAME.LIST>
               <NAME>${escapeXml(godown.name)}</NAME>
             </NAME.LIST>
@@ -242,7 +254,27 @@ export function buildGodownXml(godown: TallyGodown): string {
                 : ""
             }
           </GODOWN>
-        </TALLYMESSAGE>
+        </TALLYMESSAGE>`;
+}
+
+export function buildGodownXml(godown: TallyGodown): string {
+  return `<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <TALLYREQUEST>Import</TALLYREQUEST>
+    <TYPE>Data</TYPE>
+    <ID>All Masters</ID>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>All Masters</REPORTNAME>
+        <STATICVARIABLES>
+          ${buildCompanyTag(godown.companyName)}
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+${buildGodownMessage(godown)}
       </REQUESTDATA>
     </IMPORTDATA>
   </BODY>
@@ -252,6 +284,18 @@ export function buildGodownXml(godown: TallyGodown): string {
 // ==========================================
 // Cost Center (Department) XML
 // ==========================================
+export function buildCostCenterMessage(cc: TallyCostCenter): string {
+  const action = cc.action || "Create";
+  return `        <TALLYMESSAGE>
+          <COSTCENTRE NAME="${escapeXml(cc.name)}" ACTION="${action}">
+            <NAME.LIST>
+              <NAME>${escapeXml(cc.name)}</NAME>
+            </NAME.LIST>
+            <PARENT>${escapeXml(cc.parent || "")}</PARENT>
+          </COSTCENTRE>
+        </TALLYMESSAGE>`;
+}
+
 export function buildCostCenterXml(cc: TallyCostCenter): string {
   return `<ENVELOPE>
   <HEADER>
@@ -265,18 +309,11 @@ export function buildCostCenterXml(cc: TallyCostCenter): string {
       <REQUESTDESC>
         <REPORTNAME>All Masters</REPORTNAME>
         <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
+          ${buildCompanyTag(cc.companyName)}
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
-        <TALLYMESSAGE>
-          <COSTCENTRE NAME="${escapeXml(cc.name)}" ACTION="Create">
-            <NAME.LIST>
-              <NAME>${escapeXml(cc.name)}</NAME>
-            </NAME.LIST>
-            <PARENT>${escapeXml(cc.parent || "")}</PARENT>
-          </COSTCENTRE>
-        </TALLYMESSAGE>
+${buildCostCenterMessage(cc)}
       </REQUESTDATA>
     </IMPORTDATA>
   </BODY>
@@ -372,14 +409,14 @@ export function buildPurchaseVoucherXml(voucher: TallyPurchaseVoucher): string {
     <VERSION>1</VERSION>
     <TALLYREQUEST>Import</TALLYREQUEST>
     <TYPE>Data</TYPE>
-    <ID>All Masters</ID>
+    <ID>Vouchers</ID>
   </HEADER>
   <BODY>
     <IMPORTDATA>
       <REQUESTDESC>
         <REPORTNAME>Vouchers</REPORTNAME>
         <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
+          ${buildCompanyTag(voucher.companyName)}
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
@@ -455,14 +492,14 @@ export function buildStockJournalXml(journal: TallyStockJournal): string {
     <VERSION>1</VERSION>
     <TALLYREQUEST>Import</TALLYREQUEST>
     <TYPE>Data</TYPE>
-    <ID>All Masters</ID>
+    <ID>Vouchers</ID>
   </HEADER>
   <BODY>
     <IMPORTDATA>
       <REQUESTDESC>
         <REPORTNAME>Vouchers</REPORTNAME>
         <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
+          ${buildCompanyTag(journal.companyName)}
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
@@ -551,14 +588,20 @@ export function parseTallyResponse(xmlResponse: string): TallyResponse {
       result.errors.push(lasteError[1]);
     }
 
-    // Success if created or altered > 0 and no errors
-    result.success =
-      (result.created > 0 || result.altered > 0) && result.errors.length === 0;
+    // Success if created or altered > 0 (or STATUS=1) and no errors
+    const statusMatch = xmlResponse.match(/<STATUS>(\d+)<\/STATUS>/);
+    const hasPositiveStatus = statusMatch && statusMatch[1] === "1";
 
-    // Also check for company list response (connection test)
+    result.success =
+      (result.created > 0 || result.altered > 0 || Boolean(hasPositiveStatus)) &&
+      result.errors.length === 0;
+
+    // Also check for company list or ledger balance response (export queries)
     if (
-      xmlResponse.includes("<COMPANY>") ||
-      xmlResponse.includes("<COMPANYNAME>")
+      (xmlResponse.includes("<COMPANY>") ||
+        xmlResponse.includes("<COMPANYNAME>") ||
+        xmlResponse.includes("<LEDNAME>")) &&
+      result.errors.length === 0
     ) {
       result.success = true;
     }
@@ -582,26 +625,11 @@ export interface TallyBatchItem {
   godown?: string;
   mfgDate?: string; // YYYYMMDD
   expiryDate?: string; // YYYYMMDD
+  companyName?: string;
 }
 
-export function buildBatchStockItemXml(item: TallyBatchItem): string {
-  return `<ENVELOPE>
-  <HEADER>
-    <VERSION>1</VERSION>
-    <TALLYREQUEST>Import</TALLYREQUEST>
-    <TYPE>Data</TYPE>
-    <ID>All Masters</ID>
-  </HEADER>
-  <BODY>
-    <IMPORTDATA>
-      <REQUESTDESC>
-        <REPORTNAME>All Masters</REPORTNAME>
-        <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
-        </STATICVARIABLES>
-      </REQUESTDESC>
-      <REQUESTDATA>
-        <TALLYMESSAGE>
+export function buildBatchStockItemMessage(item: TallyBatchItem): string {
+  return `        <TALLYMESSAGE>
           <STOCKITEM NAME="${escapeXml(item.stockItemName)}" ACTION="Alter">
             <NAME>${escapeXml(item.stockItemName)}</NAME>
             <HASBATCHES>Yes</HASBATCHES>
@@ -617,7 +645,66 @@ export function buildBatchStockItemXml(item: TallyBatchItem): string {
               ${item.expiryDate ? `<EXPIRYPERIOD>${item.expiryDate}</EXPIRYPERIOD>` : ""}
             </BATCHALLOCATIONS.LIST>
           </STOCKITEM>
-        </TALLYMESSAGE>
+        </TALLYMESSAGE>`;
+}
+
+export function buildBatchStockItemXml(item: TallyBatchItem): string {
+  return `<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <TALLYREQUEST>Import</TALLYREQUEST>
+    <TYPE>Data</TYPE>
+    <ID>All Masters</ID>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>All Masters</REPORTNAME>
+        <STATICVARIABLES>
+          ${buildCompanyTag(item.companyName)}
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+${buildBatchStockItemMessage(item)}
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+}
+
+export function buildMasterBundleXml(params: {
+  companyName?: string;
+  stockItems?: TallyStockItem[];
+  ledgers?: TallyLedger[];
+  godowns?: TallyGodown[];
+  costCenters?: TallyCostCenter[];
+  batchItems?: TallyBatchItem[];
+}): string {
+  const messages = [
+    ...(params.godowns || []).map(buildGodownMessage),
+    ...(params.costCenters || []).map(buildCostCenterMessage),
+    ...(params.ledgers || []).map(buildLedgerMessage),
+    ...(params.stockItems || []).map(buildStockItemMessage),
+    ...(params.batchItems || []).map(buildBatchStockItemMessage),
+  ].join("\n");
+
+  return `<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <TALLYREQUEST>Import</TALLYREQUEST>
+    <TYPE>Data</TYPE>
+    <ID>All Masters</ID>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>All Masters</REPORTNAME>
+        <STATICVARIABLES>
+          ${buildCompanyTag(params.companyName)}
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+${messages}
       </REQUESTDATA>
     </IMPORTDATA>
   </BODY>
@@ -628,7 +715,10 @@ export function buildBatchStockItemXml(item: TallyBatchItem): string {
 // Budget / Ledger Balance Query XML
 // Queries Tally for current balance of a ledger (e.g. a budget/grant)
 // ==========================================
-export function buildLedgerBalanceQueryXml(ledgerName: string): string {
+export function buildLedgerBalanceQueryXml(
+  ledgerName: string,
+  companyName?: string,
+): string {
   return `<ENVELOPE>
   <HEADER>
     <VERSION>1</VERSION>
@@ -639,6 +729,7 @@ export function buildLedgerBalanceQueryXml(ledgerName: string): string {
   <BODY>
     <DESC>
       <STATICVARIABLES>
+        ${buildCompanyTag(companyName)}
         <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>
         <LEDGERNAME>${escapeXml(ledgerName)}</LEDGERNAME>
       </STATICVARIABLES>
@@ -716,6 +807,7 @@ export interface TallyDepreciationEntry {
   amount: number;
   narration?: string;
   costCenter?: string;
+  companyName?: string;
 }
 
 export function buildDepreciationVoucherXml(
@@ -726,14 +818,14 @@ export function buildDepreciationVoucherXml(
     <VERSION>1</VERSION>
     <TALLYREQUEST>Import</TALLYREQUEST>
     <TYPE>Data</TYPE>
-    <ID>All Masters</ID>
+    <ID>Vouchers</ID>
   </HEADER>
   <BODY>
     <IMPORTDATA>
       <REQUESTDESC>
         <REPORTNAME>Vouchers</REPORTNAME>
         <STATICVARIABLES>
-          <SVCURRENTCOMPANY/>
+          ${buildCompanyTag(entry.companyName)}
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
@@ -781,11 +873,13 @@ export interface EInvoiceData {
   sellerAddress: string;
   sellerState: string;
   sellerStateCode: string;
+  sellerPincode?: string | number;
   buyerGstin: string;
   buyerName: string;
   buyerAddress: string;
   buyerState: string;
   buyerStateCode: string;
+  buyerPincode?: string | number;
   invoiceNumber: string;
   invoiceDate: string; // DD/MM/YYYY
   invoiceType: "INV" | "CRN" | "DBN";
@@ -828,17 +922,33 @@ export function buildEInvoiceJson(data: EInvoiceData): string {
       LglNm: data.sellerName,
       Addr1: data.sellerAddress,
       Loc: data.sellerState,
-      Pin: 0,
-      Stcd: data.sellerStateCode,
+      Pin:
+        Number.parseInt(String(data.sellerPincode || "").replace(/\D/g, ""), 10) ||
+        0,
+      Stcd:
+        data.sellerStateCode ||
+        (data.sellerGstin && data.sellerGstin.length >= 2
+          ? data.sellerGstin.slice(0, 2)
+          : ""),
     },
     BuyerDtls: {
       Gstin: data.buyerGstin,
       LglNm: data.buyerName,
       Addr1: data.buyerAddress,
       Loc: data.buyerState,
-      Pin: 0,
-      Stcd: data.buyerStateCode,
-      Pos: data.buyerStateCode,
+      Pin:
+        Number.parseInt(String(data.buyerPincode || "").replace(/\D/g, ""), 10) ||
+        0,
+      Stcd:
+        data.buyerStateCode ||
+        (data.buyerGstin && data.buyerGstin.length >= 2
+          ? data.buyerGstin.slice(0, 2)
+          : ""),
+      Pos:
+        data.buyerStateCode ||
+        (data.buyerGstin && data.buyerGstin.length >= 2
+          ? data.buyerGstin.slice(0, 2)
+          : ""),
     },
     ItemList: data.items.map((i) => ({
       SlNo: String(i.slNo),

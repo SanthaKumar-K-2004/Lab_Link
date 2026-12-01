@@ -13,6 +13,7 @@ import {
   buildStockJournalXml,
   buildConnectionTestXml,
   buildBatchStockItemXml,
+  buildMasterBundleXml,
   buildLedgerBalanceQueryXml,
   buildDepreciationVoucherXml,
   parseTallyResponse,
@@ -49,18 +50,67 @@ export interface SyncResult {
 }
 
 // ==========================================
+// Resolve & Validate Tally Endpoint URL
+// ==========================================
+const PROHIBITED_HOSTS = new Set([
+  "169.254.169.254",
+  "169.254.170.2",
+  "metadata.google.internal",
+  "0.0.0.0",
+]);
+
+export function resolveTallyUrl(config: Pick<TallyConfig, "host" | "port">): string {
+  const raw = (config.host || "localhost").trim().replace(/\/+$/, "");
+  const withScheme =
+    raw.startsWith("http://") || raw.startsWith("https://")
+      ? raw
+      : `http://${raw}`;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    throw new Error(`Invalid Tally host URL: ${config.host}`);
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (PROHIBITED_HOSTS.has(hostname)) {
+    throw new Error(
+      "Prohibited host: Cloud instance metadata endpoints cannot be targeted.",
+    );
+  }
+
+  const cleanPath =
+    parsed.pathname && parsed.pathname !== "/"
+      ? parsed.pathname.replace(/\/+$/, "")
+      : "";
+
+  // Preserve explicit port if present in host, or keep clean HTTPS origin (443) without forcing :9000
+  if (parsed.port) {
+    return `${parsed.protocol}//${parsed.host}${cleanPath}`;
+  }
+  if (parsed.protocol === "https:") {
+    return `${parsed.protocol}//${parsed.hostname}${cleanPath}`;
+  }
+  const port = config.port || 9000;
+  const portSuffix = port === 80 ? "" : `:${port}`;
+  return `${parsed.protocol}//${parsed.hostname}${portSuffix}${cleanPath}`;
+}
+
+// ==========================================
 // Low-level HTTP POST to Tally
 // ==========================================
 async function postToTally(xml: string, config: TallyConfig): Promise<string> {
-  // Validate host against prohibited metadata addresses to prevent SSRF (SEC-05)
-  const normalizedHost = config.host.replace(/^https?:\/\//i, "").split(":")[0].toLowerCase();
-  if (normalizedHost === "169.254.169.254" || normalizedHost === "metadata.google.internal") {
-    throw new Error("Prohibited host: Cloud instance metadata endpoints cannot be targeted.");
-  }
+  const url = resolveTallyUrl(config);
+  const isHttps =
+    typeof window !== "undefined" && window.location.protocol === "https:";
 
-  const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
-  const protocol = config.host.startsWith("http://") || config.host.startsWith("https://") ? "" : "http://";
-  const url = `${protocol}${config.host}:${config.port}`;
+  if (isHttps && url.startsWith("http://")) {
+    throw new Error(
+      `Mixed Content Blocked: Cannot connect to HTTP endpoint (${url}) from an HTTPS app. ` +
+        `Use an HTTPS tunnel (e.g. Cloudflare Tunnel / ngrok) in Host Settings, or use Download Tally XML.`,
+    );
+  }
 
   try {
     const response = await fetch(url, {
@@ -82,16 +132,58 @@ async function postToTally(xml: string, config: TallyConfig): Promise<string> {
     if (isHttps && url.startsWith("http://")) {
       throw new Error(
         `Mixed Content Blocked: Browser cannot connect to insecure Tally endpoint (${url}) from an HTTPS origin. ` +
-        `Configure an HTTPS reverse proxy, Edge Function relay, or local connector daemon.`
+          `Use an HTTPS tunnel (e.g. Cloudflare Tunnel / ngrok) or Download Tally XML.`,
       );
     }
-    if (err.name === "TypeError" && (err.message?.includes("Failed to fetch") || err.message?.includes("NetworkError"))) {
+    if (
+      err.name === "TypeError" &&
+      (err.message?.includes("Failed to fetch") ||
+        err.message?.includes("NetworkError"))
+    ) {
       throw new Error(
-        `Cannot reach Tally at ${url}. Ensure TallyPrime is running with XML/ODBC Server enabled on port ${config.port} and CORS is allowed.`
+        `Cannot reach Tally at ${url}. Ensure TallyPrime XML/HTTP server is running, CORS is allowed, or use Download Tally XML.`,
       );
     }
     throw err;
   }
+}
+
+async function postMasterWithAutoAlter<
+  T extends { action?: "Create" | "Alter"; companyName?: string },
+>(
+  buildXml: (payload: T) => string,
+  payload: T,
+  config: TallyConfig,
+  preferAlter = false,
+): Promise<{ xml: string; responseXml: string; parsed: TallyResponse }> {
+  const initialPayload = {
+    ...payload,
+    companyName: payload.companyName ?? config.company_name,
+    action: preferAlter ? ("Alter" as const) : payload.action || ("Create" as const),
+  };
+  let xml = buildXml(initialPayload);
+  let responseXml = await postToTally(xml, config);
+  let parsed = parseTallyResponse(responseXml);
+
+  const alreadyExists =
+    !parsed.success &&
+    parsed.errors.some((e) => e.toLowerCase().includes("already exists"));
+
+  if (alreadyExists && initialPayload.action !== "Alter") {
+    xml = buildXml({ ...initialPayload, action: "Alter" });
+    responseXml = await postToTally(xml, config);
+    parsed = parseTallyResponse(responseXml);
+  } else if (
+    !parsed.success &&
+    initialPayload.action === "Alter" &&
+    parsed.errors.some((e) => e.toLowerCase().includes("does not exist"))
+  ) {
+    xml = buildXml({ ...initialPayload, action: "Create" });
+    responseXml = await postToTally(xml, config);
+    parsed = parseTallyResponse(responseXml);
+  }
+
+  return { xml, responseXml, parsed };
 }
 
 // ==========================================
@@ -306,13 +398,15 @@ export async function syncStockItems(
       name: item.name,
       group: item.group,
       unit: item.unit,
+      companyName: config.company_name,
     };
 
-    const xml = buildStockItemXml(tallyItem);
-
     try {
-      const responseXml = await postToTally(xml, config);
-      const parsed = parseTallyResponse(responseXml);
+      const { xml, responseXml, parsed } = await postMasterWithAutoAlter(
+        buildStockItemXml,
+        tallyItem,
+        config,
+      );
 
       await logSyncOperation(
         "sync_stock_item",
@@ -343,6 +437,16 @@ export async function syncStockItems(
         details: parsed,
       });
     } catch (err: any) {
+      await logSyncOperation(
+        "sync_stock_item",
+        "stock_item",
+        item.id,
+        item.name,
+        buildStockItemXml(tallyItem),
+        "",
+        "failed",
+        err.message,
+      );
       await upsertSyncMapping(
         "stock_item",
         item.id,
@@ -392,13 +496,15 @@ export async function syncLedgers(config: TallyConfig): Promise<SyncResult[]> {
       phone: vendor.phone,
       email: vendor.email,
       creditLimit: vendor.credit_limit,
+      companyName: config.company_name,
     };
 
-    const xml = buildLedgerXml(tallyLedger);
-
     try {
-      const responseXml = await postToTally(xml, config);
-      const parsed = parseTallyResponse(responseXml);
+      const { xml, responseXml, parsed } = await postMasterWithAutoAlter(
+        buildLedgerXml,
+        tallyLedger,
+        config,
+      );
 
       await logSyncOperation(
         "sync_ledger",
@@ -429,6 +535,16 @@ export async function syncLedgers(config: TallyConfig): Promise<SyncResult[]> {
         details: parsed,
       });
     } catch (err: any) {
+      await logSyncOperation(
+        "sync_ledger",
+        "ledger",
+        vendor.id,
+        vendor.name,
+        buildLedgerXml(tallyLedger),
+        "",
+        "failed",
+        err.message,
+      );
       await upsertSyncMapping(
         "ledger",
         vendor.id,
@@ -454,29 +570,34 @@ export async function syncLedgers(config: TallyConfig): Promise<SyncResult[]> {
 export async function syncGodowns(config: TallyConfig): Promise<SyncResult[]> {
   const results: SyncResult[] = [];
 
-  // Get unique locations from items
-  const { data: items } = await supabase
-    .from("items")
-    .select("lab_location, storage_location")
-    .not("lab_location", "is", null);
+  // Get unique locations from items and chemicals
+  const [{ data: items }, { data: chemicals }] = await Promise.all([
+    supabase.from("items").select("lab_location, storage_location"),
+    supabase.from("chemicals").select("storage_location"),
+  ]);
 
   const locations = new Set<string>();
   (items || []).forEach((item: any) => {
     if (item.lab_location) locations.add(item.lab_location);
     if (item.storage_location) locations.add(item.storage_location);
   });
+  (chemicals || []).forEach((chem: any) => {
+    if (chem.storage_location) locations.add(chem.storage_location);
+  });
 
   for (const location of locations) {
     const godown: TallyGodown = {
       name: location,
       parent: "Main Location",
+      companyName: config.company_name,
     };
 
-    const xml = buildGodownXml(godown);
-
     try {
-      const responseXml = await postToTally(xml, config);
-      const parsed = parseTallyResponse(responseXml);
+      const { xml, responseXml, parsed } = await postMasterWithAutoAlter(
+        buildGodownXml,
+        godown,
+        config,
+      );
 
       await logSyncOperation(
         "sync_godown",
@@ -498,6 +619,16 @@ export async function syncGodowns(config: TallyConfig): Promise<SyncResult[]> {
         details: parsed,
       });
     } catch (err: any) {
+      await logSyncOperation(
+        "sync_godown",
+        "godown",
+        null,
+        location,
+        buildGodownXml(godown),
+        "",
+        "failed",
+        err.message,
+      );
       results.push({
         success: false,
         message: `Error syncing ${location}: ${err.message}`,
@@ -532,13 +663,15 @@ export async function syncCostCenters(
   for (const dept of departments) {
     const cc: TallyCostCenter = {
       name: dept.name,
+      companyName: config.company_name,
     };
 
-    const xml = buildCostCenterXml(cc);
-
     try {
-      const responseXml = await postToTally(xml, config);
-      const parsed = parseTallyResponse(responseXml);
+      const { xml, responseXml, parsed } = await postMasterWithAutoAlter(
+        buildCostCenterXml,
+        cc,
+        config,
+      );
 
       await logSyncOperation(
         "sync_cost_center",
@@ -569,6 +702,16 @@ export async function syncCostCenters(
         details: parsed,
       });
     } catch (err: any) {
+      await logSyncOperation(
+        "sync_cost_center",
+        "cost_center",
+        dept.id,
+        dept.name,
+        buildCostCenterXml(cc),
+        "",
+        "failed",
+        err.message,
+      );
       await upsertSyncMapping(
         "cost_center",
         dept.id,
@@ -625,23 +768,31 @@ export async function createPurchaseVoucher(
     narration:
       `Purchase Order ${poData.po_number} - ${poData.notes || ""}`.trim(),
     costCenter: poData.department?.name,
+    companyName: config.company_name,
     cgstAmount: parseFloat(poData.cgst_amount) || 0,
     sgstAmount: parseFloat(poData.sgst_amount) || 0,
     igstAmount: parseFloat(poData.igst_amount) || 0,
-    items: (poItems as any[]).map((item) => ({
-      stockItemName: item.tally_stock_item_name || item.item_name,
-      quantity: parseFloat(item.quantity),
-      rate: parseFloat(item.rate),
-      unit: item.unit || "Nos",
-      amount: parseFloat(item.total),
-      batchName: item.batch_number,
-      mfgDate: item.manufacture_date
-        ? formatTallyDate(item.manufacture_date)
-        : undefined,
-      expiryDate: item.expiry_date
-        ? formatTallyDate(item.expiry_date)
-        : undefined,
-    })),
+    items: (poItems as any[]).map((item) => {
+      const qty = parseFloat(item.quantity) || 0;
+      const rate = parseFloat(item.rate) || 0;
+      const discountPct = parseFloat(item.discount_percent) || 0;
+      // Compute taxable subtotal (purchase_order_items.total includes GST, so using item.total would double-count GST)
+      const taxableAmount = +(qty * rate * (1 - discountPct / 100)).toFixed(2);
+      return {
+        stockItemName: item.tally_stock_item_name || item.item_name,
+        quantity: qty,
+        rate,
+        unit: item.unit || "Nos",
+        amount: taxableAmount,
+        batchName: item.batch_number,
+        mfgDate: item.manufacture_date
+          ? formatTallyDate(item.manufacture_date)
+          : undefined,
+        expiryDate: item.expiry_date
+          ? formatTallyDate(item.expiry_date)
+          : undefined,
+      };
+    }),
   };
 
   const xml = buildPurchaseVoucherXml(voucher);
@@ -680,6 +831,17 @@ export async function createPurchaseVoucher(
       details: parsed,
     };
   } catch (err: any) {
+    await logSyncOperation(
+      "create_purchase_voucher",
+      "purchase_order",
+      purchaseOrderId,
+      `PO ${poData.po_number}`,
+      xml,
+      "",
+      "failed",
+      err.message,
+    );
+
     await supabase
       .from("purchase_orders" as any)
       .update({
@@ -708,6 +870,7 @@ export async function createStockJournal(
   let quantity: number;
   let unit: string;
   let location: string | undefined;
+  let unitRate = 0;
 
   if (transactionType === "chemical") {
     const { data, error } = await supabase
@@ -731,7 +894,7 @@ export async function createStockJournal(
   } else {
     const { data, error } = await supabase
       .from("item_transactions")
-      .select("*, item:items(name, unit, storage_location)")
+      .select("*, item:items(name, unit, storage_location, purchase_price)")
       .eq("id", transactionId)
       .single();
 
@@ -744,19 +907,21 @@ export async function createStockJournal(
     quantity = Math.abs((data as any).quantity);
     unit = item?.unit || "Nos";
     location = item?.storage_location;
+    unitRate = parseFloat(item?.purchase_price) || 0;
   }
 
   const journal: TallyStockJournal = {
     date: formatTallyDate(transactionData.created_at || new Date()),
+    companyName: config.company_name,
     narration:
       `Consumption: ${stockItemName} - ${transactionData.notes || transactionData.purpose || ""}`.trim(),
-    sourceItems: [], // Consumption = items going OUT
+    sourceItems: [],
     destinationItems: [
       {
         stockItemName,
         quantity,
-        rate: 0, // At cost
-        amount: 0,
+        rate: unitRate,
+        amount: +(quantity * unitRate).toFixed(2),
         godown: location,
         unit,
       },
@@ -788,6 +953,16 @@ export async function createStockJournal(
       details: parsed,
     };
   } catch (err: any) {
+    await logSyncOperation(
+      "create_stock_journal",
+      transactionType,
+      transactionId,
+      stockItemName,
+      xml,
+      "",
+      "failed",
+      err.message,
+    );
     return {
       success: false,
       message: `Error posting stock journal: ${err.message}`,
@@ -799,9 +974,15 @@ export async function createStockJournal(
 // Fetch Sync Stats
 // ==========================================
 export async function getSyncStats() {
-  const { data: mappings } = await supabase
-    .from("tally_sync_mappings" as any)
-    .select("entity_type, sync_status");
+  const [{ data: mappings }, { data: recentLogs }] = await Promise.all([
+    supabase.from("tally_sync_mappings" as any).select("entity_type, sync_status"),
+    supabase
+      .from("tally_sync_logs" as any)
+      .select("operation, entity_name, status, created_at")
+      .in("operation", ["sync_godown", "sync_batch"])
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
 
   const stats = {
     stock_items: { total: 0, synced: 0, failed: 0, pending: 0 },
@@ -827,31 +1008,62 @@ export async function getSyncStats() {
     else stats[key].pending++;
   });
 
-  try {
-    const { count } = await supabase
-      .from("chemicals")
-      .select("*", { count: "exact", head: true })
-      .not("batch_number", "is", null);
-    if (count) {
-      stats.batch_items.total = count;
-      stats.batch_items.synced = count;
+  // Track godowns and batches honestly from latest logs + real inventory totals
+  const latestByOp = {
+    sync_godown: new Map<string, string>(),
+    sync_batch: new Map<string, string>(),
+  };
+
+  (recentLogs || []).forEach((log: any) => {
+    const map =
+      log.operation === "sync_godown"
+        ? latestByOp.sync_godown
+        : latestByOp.sync_batch;
+    const key = log.entity_name || "";
+    if (key && !map.has(key)) {
+      map.set(key, log.status);
     }
+  });
+
+  try {
+    const [{ count: batchCount }, { data: items }, { data: chemicals }] =
+      await Promise.all([
+        supabase
+          .from("chemicals")
+          .select("*", { count: "exact", head: true })
+          .not("batch_number", "is", null),
+        supabase.from("items").select("storage_location, lab_location"),
+        supabase.from("chemicals").select("storage_location"),
+      ]);
+
+    const batchStatuses = Array.from(latestByOp.sync_batch.values());
+    const batchSynced = batchStatuses.filter((s) => s === "success").length;
+    const batchFailed = batchStatuses.filter((s) => s === "failed").length;
+    const totalBatches = Math.max(batchCount || 0, batchStatuses.length);
+    stats.batch_items.total = totalBatches;
+    stats.batch_items.synced = batchSynced;
+    stats.batch_items.failed = batchFailed;
+    stats.batch_items.pending = Math.max(0, totalBatches - batchSynced - batchFailed);
 
     if (stats.godowns.total === 0) {
-      const { data: items } = await supabase
-        .from("items")
-        .select("storage_location, lab_location");
       const locs = new Set<string>();
       (items || []).forEach((i: any) => {
         if (i.storage_location) locs.add(i.storage_location);
         if (i.lab_location) locs.add(i.lab_location);
       });
-      if (locs.size > 0) {
-        stats.godowns.total = locs.size;
-        stats.godowns.synced = locs.size;
-      }
+      (chemicals || []).forEach((c: any) => {
+        if (c.storage_location) locs.add(c.storage_location);
+      });
+      const godownStatuses = Array.from(latestByOp.sync_godown.values());
+      const godownSynced = godownStatuses.filter((s) => s === "success").length;
+      const godownFailed = godownStatuses.filter((s) => s === "failed").length;
+      const totalGodowns = Math.max(locs.size, godownStatuses.length);
+      stats.godowns.total = totalGodowns;
+      stats.godowns.synced = godownSynced;
+      stats.godowns.failed = godownFailed;
+      stats.godowns.pending = Math.max(0, totalGodowns - godownSynced - godownFailed);
     }
-  } catch (e) {
+  } catch {
     // Non-blocking fallback
   }
 
@@ -921,7 +1133,7 @@ export async function syncBatchItems(
       stockItemName: chem.name,
       batchName: chem.batch_number || "Default",
       quantity: chem.current_quantity || 0,
-      rate: 0, // Rate not stored, will use 0 (at cost)
+      rate: 0,
       unit: chem.unit || "Nos",
       godown: chem.storage_location || "Main Location",
       mfgDate: chem.manufacture_date
@@ -930,6 +1142,7 @@ export async function syncBatchItems(
       expiryDate: chem.expiry_date
         ? formatTallyDate(chem.expiry_date)
         : undefined,
+      companyName: config.company_name,
     };
 
     const xml = buildBatchStockItemXml(batchItem);
@@ -958,6 +1171,16 @@ export async function syncBatchItems(
         details: parsed,
       });
     } catch (err: any) {
+      await logSyncOperation(
+        "sync_batch",
+        "chemical",
+        chem.id,
+        `${chem.name} [Batch: ${chem.batch_number}]`,
+        xml,
+        "",
+        "failed",
+        err.message,
+      );
       results.push({
         success: false,
         message: `Error syncing batch for ${chem.name}: ${err.message}`,
@@ -969,9 +1192,6 @@ export async function syncBatchItems(
   return results;
 }
 
-// ==========================================
-// Check Budget Balance from Tally
-// ==========================================
 export interface BudgetCheckResult {
   success: boolean;
   ledgerName: string;
@@ -985,7 +1205,7 @@ export async function checkBudgetBalance(
   requiredAmount: number,
   config: TallyConfig,
 ): Promise<BudgetCheckResult> {
-  const xml = buildLedgerBalanceQueryXml(ledgerName);
+  const xml = buildLedgerBalanceQueryXml(ledgerName, config.company_name);
 
   try {
     const responseXml = await postToTally(xml, config);
@@ -1076,6 +1296,7 @@ export async function postDepreciation(
     amount,
     narration: `Depreciation on ${params.itemName} — ${params.method} @ ${params.depreciationRate}% for ${params.periodMonths || 12} months`,
     costCenter: params.costCenter,
+    companyName: config.company_name,
   };
 
   const xml = buildDepreciationVoucherXml(entry);
@@ -1103,9 +1324,180 @@ export async function postDepreciation(
       details: parsed,
     };
   } catch (err: any) {
+    await logSyncOperation(
+      "post_depreciation",
+      "item",
+      params.itemId,
+      params.itemName,
+      xml,
+      "",
+      "failed",
+      err.message,
+    );
     return {
       success: false,
       message: `Error posting depreciation: ${err.message}`,
     };
   }
+}
+
+// ==========================================
+// Offline Tally XML Bundle Exports
+// Allows importing Masters & PO Vouchers into TallyPrime directly
+// without HTTP/CORS/Mixed-Content issues
+// ==========================================
+export async function exportMastersXmlBundle(
+  companyName?: string,
+): Promise<string> {
+  const [
+    { data: items },
+    { data: chemicals },
+    { data: vendors },
+    { data: departments },
+  ] = await Promise.all([
+    supabase
+      .from("items")
+      .select("name, unit, item_type, lab_location, storage_location")
+      .order("name"),
+    supabase
+      .from("chemicals")
+      .select(
+        "name, unit, storage_location, batch_number, manufacture_date, expiry_date, current_quantity",
+      )
+      .order("name"),
+    supabase
+      .from("vendors" as any)
+      .select("*")
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("departments")
+      .select("name")
+      .eq("is_active", true)
+      .order("name"),
+  ]);
+
+  const locationSet = new Set<string>();
+  (items || []).forEach((i: any) => {
+    if (i.lab_location) locationSet.add(i.lab_location);
+    if (i.storage_location) locationSet.add(i.storage_location);
+  });
+  (chemicals || []).forEach((c: any) => {
+    if (c.storage_location) locationSet.add(c.storage_location);
+  });
+
+  const stockItems: TallyStockItem[] = [
+    ...(items || []).map((i: any) => ({
+      name: i.name,
+      group: i.item_type === "chemical" ? "Chemicals" : "Lab Equipment",
+      unit: i.unit || "Nos",
+    })),
+    ...(chemicals || []).map((c: any) => ({
+      name: c.name,
+      group: "Chemicals",
+      unit: c.unit || "Nos",
+    })),
+  ];
+
+  const ledgers: TallyLedger[] = ((vendors as any[]) || []).map((v: any) => ({
+    name: v.tally_ledger_name || v.name,
+    parent: "Sundry Creditors",
+    gstin: v.gstin,
+    pan: v.pan,
+    address: v.address,
+    state: v.state,
+    pincode: v.pincode,
+    phone: v.phone,
+    email: v.email,
+    creditLimit: v.credit_limit,
+  }));
+
+  const godowns: TallyGodown[] = Array.from(locationSet).map((loc) => ({
+    name: loc,
+    parent: "Main Location",
+  }));
+
+  const costCenters: TallyCostCenter[] = (departments || []).map((d: any) => ({
+    name: d.name,
+  }));
+
+  const batchItems: TallyBatchItem[] = (chemicals || [])
+    .filter((c: any) => Boolean(c.batch_number))
+    .map((c: any) => ({
+      stockItemName: c.name,
+      batchName: c.batch_number,
+      quantity: c.current_quantity || 0,
+      rate: 0,
+      unit: c.unit || "Nos",
+      godown: c.storage_location || "Main Location",
+      mfgDate: c.manufacture_date
+        ? formatTallyDate(c.manufacture_date)
+        : undefined,
+      expiryDate: c.expiry_date ? formatTallyDate(c.expiry_date) : undefined,
+    }));
+
+  return buildMasterBundleXml({
+    companyName,
+    stockItems,
+    ledgers,
+    godowns,
+    costCenters,
+    batchItems,
+  });
+}
+
+export async function exportPurchaseVoucherXml(
+  purchaseOrderId: string,
+  companyName?: string,
+): Promise<{ xml: string; poNumber: string } | null> {
+  const { data: po, error: poError } = await supabase
+    .from("purchase_orders" as any)
+    .select("*, vendor:vendors(*), department:departments(name)")
+    .eq("id", purchaseOrderId)
+    .single();
+
+  if (poError || !po) return null;
+  const poData = po as any;
+
+  const { data: poItems, error: itemsError } = await supabase
+    .from("purchase_order_items" as any)
+    .select("*")
+    .eq("purchase_order_id", purchaseOrderId);
+
+  if (itemsError || !poItems) return null;
+
+  const xml = buildPurchaseVoucherXml({
+    date: formatTallyDate(poData.order_date),
+    voucherNumber: poData.po_number,
+    supplierLedger:
+      poData.vendor?.tally_ledger_name || poData.vendor?.name || "Unknown",
+    narration:
+      `Purchase Order ${poData.po_number} - ${poData.notes || ""}`.trim(),
+    costCenter: poData.department?.name,
+    companyName,
+    cgstAmount: parseFloat(poData.cgst_amount) || 0,
+    sgstAmount: parseFloat(poData.sgst_amount) || 0,
+    igstAmount: parseFloat(poData.igst_amount) || 0,
+    items: (poItems as any[]).map((item) => {
+      const qty = parseFloat(item.quantity) || 0;
+      const rate = parseFloat(item.rate) || 0;
+      const discountPct = parseFloat(item.discount_percent) || 0;
+      return {
+        stockItemName: item.tally_stock_item_name || item.item_name,
+        quantity: qty,
+        rate,
+        unit: item.unit || "Nos",
+        amount: +(qty * rate * (1 - discountPct / 100)).toFixed(2),
+        batchName: item.batch_number,
+        mfgDate: item.manufacture_date
+          ? formatTallyDate(item.manufacture_date)
+          : undefined,
+        expiryDate: item.expiry_date
+          ? formatTallyDate(item.expiry_date)
+          : undefined,
+      };
+    }),
+  });
+
+  return { xml, poNumber: poData.po_number };
 }

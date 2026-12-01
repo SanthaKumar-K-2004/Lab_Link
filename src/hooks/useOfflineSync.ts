@@ -76,7 +76,7 @@ export function useOfflineSync() {
         case "scan": {
           // Scan logs are informational; just insert into audit_logs
           const { error } = await supabase.from("audit_logs").insert({
-            action: "kiosk_scan",
+            action: "qr_scan",
             entity_type: "item",
             entity_id: op.payload.item_id,
             user_id: op.payload.user_id,

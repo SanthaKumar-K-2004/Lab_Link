@@ -510,9 +510,9 @@ describe("Tier 4: Comprehensive System & UI Feature Verification", () => {
   });
 
   // =========================================================================
-  // 5. KIOSK MODE & QR SCANNING
+  // 5. QR SCANNING & SELF-SERVICE RPC WORKFLOWS
   // =========================================================================
-  describe("5. Kiosk Mode & Self-Service Workflows", () => {
+  describe("5. QR Checkout & Return Workflows", () => {
     it("evaluates student borrow record: clean, warning, and blocked states", () => {
       const evaluateRecord = (activeBorrows: number, overdueCount: number, damageReports: number) => {
         let status: "clean" | "warning" | "blocked" = "clean";
@@ -616,9 +616,6 @@ describe("Tier 4: Comprehensive System & UI Feature Verification", () => {
       { path: "/maintenance", allowedRoles: ["admin", "staff", "technician"] },
       { path: "/repairs", allowedRoles: ["admin", "staff", "technician"] },
 
-      // Protected: Admin, Staff & Student
-      { path: "/kiosk", allowedRoles: ["admin", "staff", "student"] },
-
       // Protected: All Authenticated Roles
       { path: "/dashboard", allowedRoles: ["admin", "staff", "technician", "student"] },
       { path: "/items", allowedRoles: ["admin", "staff", "technician", "student"] },
@@ -674,7 +671,7 @@ describe("Tier 4: Comprehensive System & UI Feature Verification", () => {
       expect(canAccessRoute("/history", studentUser, role)).toBe(true);
       expect(canAccessRoute("/notifications", studentUser, role)).toBe(true);
       expect(canAccessRoute("/settings", studentUser, role)).toBe(true);
-      expect(canAccessRoute("/kiosk", studentUser, role)).toBe(true);
+      expect(canAccessRoute("/kiosk", studentUser, role)).toBe(false);
 
       // Strictly BLOCKED for student
       expect(canAccessRoute("/users", studentUser, role)).toBe(false);

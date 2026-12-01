@@ -34,7 +34,6 @@ import Repairs from "./pages/Repairs";
 import MessageCenter from "./pages/MessageCenter";
 import BorrowAnalytics from "./pages/BorrowAnalytics";
 import DamageReports from "./pages/DamageReports";
-import KioskMode from "./pages/KioskMode";
 import PublicCatalog from "./pages/PublicCatalog";
 import PublicItemDetail from "./pages/PublicItemDetail";
 import { CommandPalette } from "./components/CommandPalette";
@@ -70,16 +69,6 @@ const App = () => (
             {/* Public QR Scan Routes */}
             <Route path="/scan/:id" element={<PublicScan />} />
             <Route path="/scan/unit/:unitId" element={<PublicScan />} />
-
-            {/* Kiosk Mode — fullscreen self-checkout */}
-            <Route
-              path="/kiosk"
-              element={
-                <ProtectedRoute allowedRoles={["admin", "staff", "student"]}>
-                  <KioskMode />
-                </ProtectedRoute>
-              }
-            />
 
             {/* Protected Routes */}
             <Route
