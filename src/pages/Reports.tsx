@@ -22,7 +22,7 @@ import {
 } from "recharts";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import { exportSheetsToXlsx, type SheetSpec } from "@/lib/spreadsheet";
 import { format, subDays, subMonths, startOfMonth, endOfMonth } from "date-fns";
 
 const CHART_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6", "#6366F1"];
@@ -446,89 +446,112 @@ export default function Reports() {
   const exportToExcel = async () => {
     setIsExporting(true);
     try {
-      const workbook = XLSX.utils.book_new();
-      
-      // Summary Sheet
-      const summaryData = [
-        ["LabLink Inventory Report"],
-        ["Generated", format(new Date(), "MMM dd, yyyy HH:mm")],
-        ["Report Period", `${dateRange.from} to ${dateRange.to}`],
-        [],
-        ["Metric", "Value"],
-        ["Total Items", stats.totalItems],
-        ["Total Users", stats.totalUsers],
-        ["Borrow Requests", stats.totalRequests],
-        ["Maintenance Records", stats.totalMaintenance],
-        ["Total Asset Value (Rs.)", stats.totalValue],
-        ["Low Stock Alerts", stats.lowStockItems],
+      const sheets: SheetSpec[] = [
+        {
+          name: "Summary",
+          rows: [
+            ["LabLink Inventory Report"],
+            ["Generated", format(new Date(), "MMM dd, yyyy HH:mm")],
+            ["Report Period", `${dateRange.from} to ${dateRange.to}`],
+            [],
+            ["Metric", "Value"],
+            ["Total Items", stats.totalItems],
+            ["Total Users", stats.totalUsers],
+            ["Borrow Requests", stats.totalRequests],
+            ["Maintenance Records", stats.totalMaintenance],
+            ["Total Asset Value (Rs.)", stats.totalValue],
+            ["Low Stock Alerts", stats.lowStockItems],
+          ],
+          colWidths: [25, 30],
+        },
+        {
+          name: "By Category",
+          rows: [
+            ["Category", "Item Count", "Total Value (Rs.)"],
+            ...stats.itemsByCategory.map((cat) => [
+              cat.name,
+              cat.count,
+              cat.value,
+            ]),
+          ],
+          colWidths: [20, 15, 20],
+        },
+        {
+          name: "Item Status",
+          rows: [
+            ["Status", "Count"],
+            ...stats.itemsByStatus.map((s) => [s.name, s.value]),
+          ],
+        },
+        {
+          name: "Request Status",
+          rows: [
+            ["Status", "Count", "Percentage"],
+            ...stats.requestsByStatus.map((req) => [
+              req.status,
+              req.count,
+              stats.totalRequests > 0
+                ? `${((req.count / stats.totalRequests) * 100).toFixed(1)}%`
+                : "0%",
+            ]),
+          ],
+        },
       ];
-      const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
-      summarySheet["!cols"] = [{ wch: 25 }, { wch: 30 }];
-      XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
 
-      // Categories Sheet
-      const categoryData = [
-        ["Category", "Item Count", "Total Value (Rs.)"],
-        ...stats.itemsByCategory.map(cat => [cat.name, cat.count, cat.value]),
-      ];
-      const categorySheet = XLSX.utils.aoa_to_sheet(categoryData);
-      categorySheet["!cols"] = [{ wch: 20 }, { wch: 15 }, { wch: 20 }];
-      XLSX.utils.book_append_sheet(workbook, categorySheet, "By Category");
-
-      // Item Status Sheet
-      const statusData = [
-        ["Status", "Count"],
-        ...stats.itemsByStatus.map(s => [s.name, s.value]),
-      ];
-      const statusSheet = XLSX.utils.aoa_to_sheet(statusData);
-      XLSX.utils.book_append_sheet(workbook, statusSheet, "Item Status");
-
-      // Requests Sheet
-      const requestData = [
-        ["Status", "Count", "Percentage"],
-        ...stats.requestsByStatus.map(req => [
-          req.status, 
-          req.count,
-          `${((req.count / stats.totalRequests) * 100).toFixed(1)}%`
-        ]),
-      ];
-      const requestSheet = XLSX.utils.aoa_to_sheet(requestData);
-      XLSX.utils.book_append_sheet(workbook, requestSheet, "Request Status");
-
-      // Top Borrowed Sheet
       if (stats.topBorrowedItems.length > 0) {
-        const borrowedData = [
-          ["Rank", "Item Name", "Item Code", "Times Borrowed"],
-          ...stats.topBorrowedItems.map((item, i) => [i + 1, item.name, item.code, item.count]),
-        ];
-        const borrowedSheet = XLSX.utils.aoa_to_sheet(borrowedData);
-        borrowedSheet["!cols"] = [{ wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 15 }];
-        XLSX.utils.book_append_sheet(workbook, borrowedSheet, "Top Borrowed");
+        sheets.push({
+          name: "Top Borrowed",
+          rows: [
+            ["Rank", "Item Name", "Item Code", "Times Borrowed"],
+            ...stats.topBorrowedItems.map((item, i) => [
+              i + 1,
+              item.name,
+              item.code,
+              item.count,
+            ]),
+          ],
+          colWidths: [8, 30, 20, 15],
+        });
       }
 
-      // Monthly Trends Sheet
-      const trendsData = [
-        ["Month", "Total Requests", "Approved", "Rejected"],
-        ...stats.monthlyTrends.map(m => [m.month, m.requests, m.approved, m.rejected]),
-      ];
-      const trendsSheet = XLSX.utils.aoa_to_sheet(trendsData);
-      XLSX.utils.book_append_sheet(workbook, trendsSheet, "Monthly Trends");
+      sheets.push({
+        name: "Monthly Trends",
+        rows: [
+          ["Month", "Total Requests", "Approved", "Rejected"],
+          ...stats.monthlyTrends.map((m) => [
+            m.month,
+            m.requests,
+            m.approved,
+            m.rejected,
+          ]),
+        ],
+      });
 
-      // Department Usage Sheet
       if (stats.departmentUsage.length > 0) {
-        const deptData = [
-          ["Department", "Item Count"],
-          ...stats.departmentUsage.map(d => [d.name, d.items]),
-        ];
-        const deptSheet = XLSX.utils.aoa_to_sheet(deptData);
-        XLSX.utils.book_append_sheet(workbook, deptSheet, "By Department");
+        sheets.push({
+          name: "By Department",
+          rows: [
+            ["Department", "Item Count"],
+            ...stats.departmentUsage.map((d) => [d.name, d.items]),
+          ],
+        });
       }
 
-      XLSX.writeFile(workbook, `lablink-report-${format(new Date(), "yyyy-MM-dd")}.xlsx`);
-      toast({ title: "Success", description: "Excel report downloaded successfully" });
+      await exportSheetsToXlsx(
+        sheets,
+        `lablink-report-${format(new Date(), "yyyy-MM-dd")}.xlsx`,
+      );
+      toast({
+        title: "Success",
+        description: "Excel report downloaded successfully",
+      });
     } catch (error) {
       console.error("Excel export error:", error);
-      toast({ variant: "destructive", title: "Error", description: "Failed to export Excel" });
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to export Excel",
+      });
     } finally {
       setIsExporting(false);
     }

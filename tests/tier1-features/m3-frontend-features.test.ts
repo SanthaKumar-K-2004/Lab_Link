@@ -162,14 +162,14 @@ describe("Milestone 3: Frontend Inventory, QR, Repairs & Dashboard Fixes", () =>
   });
 
   describe("5. Self-Service Checkout & Return RPC Integration", () => {
-    it("successfully checks out an item via kiosk_checkout RPC", async () => {
+    it("successfully checks out an item via custody_checkout RPC", async () => {
       mockSupabase.setCurrentUser("user-student-1");
 
       const itemId = "11111111-1111-1111-1111-111111111111"; // current_quantity: 10
       const dueDate = new Date();
       dueDate.setDate(dueDate.getDate() + 7);
 
-      const { data, error } = await mockSupabase.rpc("kiosk_checkout", {
+      const { data, error } = await mockSupabase.rpc("custody_checkout", {
         p_item_id: itemId,
         p_due_date: dueDate.toISOString(),
       });
@@ -183,12 +183,12 @@ describe("Milestone 3: Frontend Inventory, QR, Repairs & Dashboard Fixes", () =>
       expect(item.current_quantity).toBe(9);
     });
 
-    it("successfully returns an item via kiosk_return RPC", async () => {
+    it("successfully returns an item via custody_return RPC", async () => {
       mockSupabase.setCurrentUser("user-student-1");
 
       // First check out item
       const itemId = "22222222-2222-2222-2222-222222222222"; // current_quantity: 1
-      const { data: checkoutData } = await mockSupabase.rpc("kiosk_checkout", {
+      const { data: checkoutData } = await mockSupabase.rpc("custody_checkout", {
         p_item_id: itemId,
       });
 
@@ -200,8 +200,8 @@ describe("Milestone 3: Frontend Inventory, QR, Repairs & Dashboard Fixes", () =>
       expect(borrowedItem.current_quantity).toBe(0);
       expect(borrowedItem.status).toBe("borrowed");
 
-      // Return item via kiosk_return
-      const { data: returnData, error } = await mockSupabase.rpc("kiosk_return", {
+      // Return item via custody_return
+      const { data: returnData, error } = await mockSupabase.rpc("custody_return", {
         p_issued_item_id: issuedId,
       });
 

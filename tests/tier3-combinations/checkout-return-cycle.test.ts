@@ -17,9 +17,9 @@ describe("Tier 3: Cross-Feature Combinations — Checkout & Return Cycle", () =>
     expect(initialItem?.current_quantity).toBe(10);
     expect(initialItem?.status).toBe("available");
 
-    // 2. Perform Kiosk Checkout
+    // 2. Perform Custody Checkout
     const dueDate = new Date(Date.now() + 7 * 86400000).toISOString();
-    const checkoutRes = await mockSupabase.rpc("kiosk_checkout", {
+    const checkoutRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: itemId,
       p_due_date: dueDate,
     });
@@ -53,7 +53,7 @@ describe("Tier 3: Cross-Feature Combinations — Checkout & Return Cycle", () =>
     expect(initialItem?.status).toBe("available");
 
     // Checkout the last piece
-    const checkoutRes = await mockSupabase.rpc("kiosk_checkout", {
+    const checkoutRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: itemId,
       p_due_date: new Date(Date.now() + 7 * 86400000).toISOString(),
     });
@@ -66,7 +66,7 @@ describe("Tier 3: Cross-Feature Combinations — Checkout & Return Cycle", () =>
     expect(depletedItem?.status).toBe("borrowed");
 
     // Subsequent checkout attempt on depleted item fails
-    const secondCheckoutRes = await mockSupabase.rpc("kiosk_checkout", {
+    const secondCheckoutRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: itemId,
       p_due_date: new Date(Date.now() + 7 * 86400000).toISOString(),
     });
@@ -81,7 +81,7 @@ describe("Tier 3: Cross-Feature Combinations — Checkout & Return Cycle", () =>
     mockSupabase.setCurrentUser(studentId);
 
     // 1. Check out item to deplete it
-    const checkoutRes = await mockSupabase.rpc("kiosk_checkout", {
+    const checkoutRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: itemId,
       p_due_date: new Date(Date.now() + 7 * 86400000).toISOString(),
     });
@@ -91,7 +91,7 @@ describe("Tier 3: Cross-Feature Combinations — Checkout & Return Cycle", () =>
     expect(mockSupabase.db.items.find((i) => i.id === itemId)?.status).toBe("borrowed");
 
     // 2. Perform Return
-    const returnRes = await mockSupabase.rpc("kiosk_return", {
+    const returnRes = await mockSupabase.rpc("custody_return", {
       p_issued_item_id: issuedId,
     });
     expect(returnRes.data.success).toBe(true);

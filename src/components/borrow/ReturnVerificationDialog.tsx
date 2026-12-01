@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { emitSync } from "@/lib/realtimeSync";
+import { isSafeHttpUrl } from "@/lib/printQrLabel";
 import {
   Dialog,
   DialogContent,
@@ -285,10 +286,22 @@ export function ReturnVerificationDialog({
             </Label>
             <div className="border rounded-lg overflow-hidden">
               <img
-                src={returnRequest.return_image_url}
+                src={
+                  isSafeHttpUrl(returnRequest.return_image_url)
+                    ? returnRequest.return_image_url
+                    : ""
+                }
                 alt="Return photo"
                 className="w-full h-48 object-cover cursor-pointer hover:opacity-90 transition-opacity"
-                onClick={() => window.open(returnRequest.return_image_url, "_blank")}
+                onClick={() => {
+                  if (isSafeHttpUrl(returnRequest.return_image_url)) {
+                    window.open(
+                      returnRequest.return_image_url,
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  }
+                }}
               />
             </div>
             <p className="text-xs text-muted-foreground">Click to view full size</p>

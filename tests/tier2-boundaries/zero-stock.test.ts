@@ -55,11 +55,11 @@ describe("Tier 2: Boundary & Corner Cases — Zero Stock & Quantity Limits", () 
     expect(validResult.error).toBeNull();
   });
 
-  it("rejects kiosk checkout when item is depleted (current_quantity = 0)", async () => {
+  it("rejects checkout when item is depleted (current_quantity = 0)", async () => {
     const outOfStockItemId = "33333333-3333-3333-3333-333333333333"; // Spectrophotometer has 0 stock
 
-    // Direct kiosk RPC check
-    const rpcRes = await mockSupabase.rpc("kiosk_checkout", {
+    // Direct custody RPC check
+    const rpcRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: outOfStockItemId,
       p_due_date: new Date(Date.now() + 7 * 86400000).toISOString(),
     });

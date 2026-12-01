@@ -135,11 +135,11 @@ describe("Tier 4: Real-World Application Workflows — Full Item Lifecycle & Aud
     });
 
     // -------------------------------------------------------------
-    // STAGE 5: Student Kiosk Checkout via QR Code
+    // STAGE 5: Student Custody Checkout via QR Code
     // -------------------------------------------------------------
     mockSupabase.setCurrentUser(studentId);
 
-    const checkoutRes = await mockSupabase.rpc("kiosk_checkout", {
+    const checkoutRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: parsedUrl.searchId,
       p_due_date: new Date(Date.now() + 7 * 86400000).toISOString(),
     });
@@ -162,9 +162,9 @@ describe("Tier 4: Real-World Application Workflows — Full Item Lifecycle & Aud
     });
 
     // -------------------------------------------------------------
-    // STAGE 6: Student Return via Kiosk
+    // STAGE 6: Student Return
     // -------------------------------------------------------------
-    const returnRes = await mockSupabase.rpc("kiosk_return", {
+    const returnRes = await mockSupabase.rpc("custody_return", {
       p_issued_item_id: issuedItemId,
     });
 

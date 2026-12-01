@@ -1,14 +1,15 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import {
+  getCorsHeaders,
+  jsonResponse,
+  handleHealthz,
+  isValidUuid,
+  logStructured,
+} from "../_shared/security.ts";
 
-function getCorsHeaders(req: Request) {
-  const origin = req.headers.get("origin") || "*";
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-}
+const VALID_ROLES = new Set(["admin", "staff", "technician", "student"]);
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface CreateUserRequest {
   email: string;
@@ -24,50 +25,47 @@ interface CreateUserRequest {
 }
 
 const handler = async (req: Request): Promise<Response> => {
-  const corsHeaders = getCorsHeaders(req);
+  const requestId = crypto.randomUUID();
+  const corsHeaders = getCorsHeaders(req, "GET, POST, OPTIONS");
+
+  const healthResp = handleHealthz(req, "create-user", corsHeaders);
+  if (healthResp) return healthResp;
 
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
-  try {
-    console.log("=== Create User Function Started ===");
+  if (req.method !== "POST") {
+    return jsonResponse({ success: false, error: "Method not allowed" }, 405, corsHeaders);
+  }
 
+  try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseServiceKey) {
-      console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-      return new Response(
-        JSON.stringify({ success: false, error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+      return jsonResponse({ success: false, error: "Server configuration error" }, 500, corsHeaders);
     }
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-      auth: { autoRefreshToken: false, persistSession: false }
+      auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    // Verify admin authorization
     const authHeader = req.headers.get("authorization");
     if (!authHeader) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Authorization required" }),
-        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+      return jsonResponse({ success: false, error: "Authorization required" }, 401, corsHeaders);
     }
 
-    const token = authHeader.replace(/^Bearer\s+/i, "");
-    const { data: { user: requestingUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
-    
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const {
+      data: { user: requestingUser },
+      error: authError,
+    } = await supabaseAdmin.auth.getUser(token);
+
     if (authError || !requestingUser) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Invalid or expired token" }),
-        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+      return jsonResponse({ success: false, error: "Invalid or expired token" }, 401, corsHeaders);
     }
 
-    // Check admin role
     const { data: roleData } = await supabaseAdmin
       .from("user_roles")
       .select("role")
@@ -75,33 +73,48 @@ const handler = async (req: Request): Promise<Response> => {
       .single();
 
     if (!roleData || roleData.role !== "admin") {
-      return new Response(
-        JSON.stringify({ success: false, error: "Only admins can create users" }),
-        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+      return jsonResponse({ success: false, error: "Only admins can create users" }, 403, corsHeaders);
     }
 
-    // Parse request body
     const userData: CreateUserRequest = await req.json();
-    console.log("Creating user:", userData.email, "Role:", userData.role);
+    const cleanEmail = (userData.email || "").trim().toLowerCase();
+    const cleanName = (userData.full_name || "").trim();
 
-    if (!userData.email || !userData.password || !userData.full_name) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Email, password, and full name are required" }),
-        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail) || !userData.password || !cleanName) {
+      return jsonResponse(
+        { success: false, error: "Valid email, password, and full name are required" },
+        400,
+        corsHeaders,
       );
     }
+    if (userData.password.length < 8) {
+      return jsonResponse(
+        { success: false, error: "Password must be at least 8 characters" },
+        400,
+        corsHeaders,
+      );
+    }
+    if (userData.role && !VALID_ROLES.has(userData.role)) {
+      return jsonResponse({ success: false, error: "Invalid user role" }, 400, corsHeaders);
+    }
+    if (userData.department_id && !isValidUuid(userData.department_id)) {
+      return jsonResponse({ success: false, error: "Invalid department ID" }, 400, corsHeaders);
+    }
 
-    // Create user - NO confirmation email (email_confirm: true means auto-confirmed)
+    logStructured("INFO", "create-user", requestId, "creating_user", {
+      adminId: requestingUser.id,
+      role: userData.role,
+    });
+
     const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
-      email: userData.email,
+      email: cleanEmail,
       password: userData.password,
       email_confirm: true,
       user_metadata: {
-        full_name: userData.full_name,
-        phone: userData.phone || null,
-        staff_id: userData.staff_id || null,
-      }
+        full_name: cleanName.slice(0, 120),
+        phone: userData.phone?.trim().slice(0, 30) || null,
+        staff_id: userData.staff_id?.trim().slice(0, 50) || null,
+      },
     });
 
     if (createError) {
@@ -186,12 +199,9 @@ const handler = async (req: Request): Promise<Response> => {
         .insert({ user_id: userId, department_id: userData.department_id });
     }
 
-    // Send welcome email for Staff/Technician (NOT confirmation - just credentials)
     if (userData.role === "staff" || userData.role === "technician" || userData.role === "admin") {
       try {
-        console.log("Sending welcome email to:", userData.email);
-        
-        const emailResponse = await fetch(`${supabaseUrl}/functions/v1/send-email`, {
+        await fetch(`${supabaseUrl}/functions/v1/send-email`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -199,19 +209,18 @@ const handler = async (req: Request): Promise<Response> => {
           },
           body: JSON.stringify({
             type: "welcome_staff",
-            to: userData.email,
-            name: userData.full_name,
-            email: userData.email,
+            to: cleanEmail,
+            name: cleanName,
+            email: cleanEmail,
             password: userData.password,
             role: userData.role.charAt(0).toUpperCase() + userData.role.slice(1),
           }),
+          signal: AbortSignal.timeout(10_000),
         });
-
-        const emailResult = await emailResponse.json();
-        console.log("Email result:", emailResult);
       } catch (emailError: any) {
-        console.error("Failed to send welcome email:", emailError.message);
-        // Don't fail the user creation if email fails
+        logStructured("WARN", "create-user", requestId, "welcome_email_failed", {
+          reason: emailError?.message || "unknown",
+        });
       }
     }
 

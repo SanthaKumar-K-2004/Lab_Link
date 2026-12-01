@@ -2030,6 +2030,10 @@ export type Database = {
       };
       tally_config: {
         Row: {
+          buyer_address: string | null;
+          buyer_gstin: string | null;
+          buyer_pincode: string | null;
+          buyer_state: string | null;
           company_name: string;
           created_at: string | null;
           created_by: string | null;
@@ -2039,8 +2043,13 @@ export type Database = {
           last_sync_at: string | null;
           port: number;
           updated_at: string | null;
+          use_edge_relay: boolean;
         };
         Insert: {
+          buyer_address?: string | null;
+          buyer_gstin?: string | null;
+          buyer_pincode?: string | null;
+          buyer_state?: string | null;
           company_name?: string;
           created_at?: string | null;
           created_by?: string | null;
@@ -2050,8 +2059,13 @@ export type Database = {
           last_sync_at?: string | null;
           port?: number;
           updated_at?: string | null;
+          use_edge_relay?: boolean;
         };
         Update: {
+          buyer_address?: string | null;
+          buyer_gstin?: string | null;
+          buyer_pincode?: string | null;
+          buyer_state?: string | null;
           company_name?: string;
           created_at?: string | null;
           created_by?: string | null;
@@ -2061,6 +2075,7 @@ export type Database = {
           last_sync_at?: string | null;
           port?: number;
           updated_at?: string | null;
+          use_edge_relay?: boolean;
         };
         Relationships: [
           {
@@ -2573,14 +2588,6 @@ export type Database = {
       log_public_scan: {
         Args: { p_item_id: string };
         Returns: undefined;
-      };
-      kiosk_checkout: {
-        Args: { p_due_date?: string | null; p_item_id: string };
-        Returns: Json;
-      };
-      kiosk_return: {
-        Args: { p_issued_item_id: string };
-        Returns: Json;
       };
       update_item_repair_status: {
         Args: { p_item_id: string; p_status: string };

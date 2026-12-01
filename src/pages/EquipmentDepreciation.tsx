@@ -144,6 +144,17 @@ export default function EquipmentDepreciation() {
       toast.error("Tally not configured or asset invalid");
       return;
     }
+    if (
+      !Number.isFinite(depForm.rate) ||
+      depForm.rate <= 0 ||
+      depForm.rate > 100 ||
+      !Number.isFinite(depForm.periodMonths) ||
+      depForm.periodMonths <= 0 ||
+      previewDepreciation <= 0
+    ) {
+      toast.error("Enter valid depreciation rate (1-100%) and positive months");
+      return;
+    }
 
     setPosting(selectedAsset.id);
     try {

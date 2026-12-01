@@ -1,32 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 
-// Groq API configuration
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
-const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-
-// High-performance Groq models
-const GROQ_MODELS = [
-  "openai/gpt-oss-120b",
-  "openai/gpt-oss-20b",
-  "qwen/qwen3.8-27b",
-  "allam-2-7b",
-];
-
 export const GROQ_FALLBACK_MESSAGE =
-  "The AI assistant is currently unavailable because the Groq API key is not configured. Please contact the lab administrator.";
+  "The AI assistant is currently unavailable. Please ensure the chat service and server-side GROQ_API_KEY secret are configured in Supabase.";
 
 export function isGroqConfigured(): boolean {
-  if (
-    GROQ_API_KEY &&
-    typeof GROQ_API_KEY === "string" &&
-    GROQ_API_KEY.trim() !== "" &&
-    !GROQ_API_KEY.includes("placeholder") &&
-    GROQ_API_KEY !== "undefined" &&
-    GROQ_API_KEY !== "null"
-  ) {
-    return true;
-  }
-  // Server-side Groq via Supabase Edge Functions is available
+  // Server-side Groq via Supabase Edge Functions keeps API secrets off the client
   return Boolean(import.meta.env.VITE_SUPABASE_URL);
 }
 
@@ -224,7 +202,7 @@ export async function sendChatMessage(
     })),
   ];
 
-  // Try secure backend Edge Function first (SEC-02: keeps GROQ_API_KEY off the client)
+  // Route strictly through authenticated backend Edge Function (keeps GROQ_API_KEY off the client)
   try {
     const { data: edgeData, error: edgeError } = await supabase.functions.invoke("chat", {
       body: { messages: apiMessages },
@@ -232,54 +210,11 @@ export async function sendChatMessage(
     if (!edgeError && edgeData?.content && typeof edgeData.content === "string") {
       return edgeData.content;
     }
-  } catch {
-    // Edge function not reachable or not configured in local environment; proceed to fallback
+  } catch (err) {
+    console.warn("Chat edge function unavailable:", err);
   }
 
-  if (!GROQ_API_KEY || GROQ_API_KEY.trim() === "" || GROQ_API_KEY.includes("placeholder")) {
-    console.warn("Groq API Key is missing and Edge Function was unreachable");
-    return GROQ_FALLBACK_MESSAGE;
-  }
-
-  let lastError = "";
-
-  for (const model of GROQ_MODELS) {
-    try {
-      console.log(`Trying model: ${model}`);
-      const response = await fetch(GROQ_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${GROQ_API_KEY}`,
-        },
-        body: JSON.stringify({
-          model: model,
-          messages: apiMessages,
-          max_tokens: 1200,
-          temperature: 0.4,
-          top_p: 0.9,
-        }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (content && content.length > 5) {
-          console.log(`Success with model: ${model}`);
-          return content;
-        }
-      } else {
-        const errorText = await response.text();
-        console.warn(
-          `Model ${model} failed with status ${response.status}: ${errorText}`,
-        );
-      }
-    } catch (err) {
-      console.warn(`Model ${model} error:`, err);
-    }
-  }
-
-  return "I'm temporarily unable to respond. Please try again later.";
+  return GROQ_FALLBACK_MESSAGE;
 }
 
 /**
@@ -302,14 +237,13 @@ export async function streamChatMessage(
     })),
   ];
 
-  // 1. Try secure backend Edge Function first (keeps GROQ_API_KEY off the client)
+  // Route strictly through authenticated backend Edge Function (keeps GROQ_API_KEY off the client)
   try {
     const { data: edgeData, error: edgeError } = await supabase.functions.invoke("chat", {
       body: { messages: apiMessages },
     });
     if (!edgeError && edgeData?.content && typeof edgeData.content === "string") {
       const fullText = edgeData.content;
-      // Progressive streaming effect for a smooth natural chat experience
       const words = fullText.split(" ");
       let current = "";
       for (let i = 0; i < words.length; i++) {
@@ -322,84 +256,11 @@ export async function streamChatMessage(
       onChunk(fullText);
       return;
     }
-    if (edgeError) {
-      console.warn("Edge function chat returned error, attempting direct client fallback:", edgeError);
-    }
   } catch (edgeErr) {
     console.warn("Failed to invoke chat edge function:", edgeErr);
   }
 
-  // 2. Direct client fallback (only if VITE_GROQ_API_KEY is present in dev environment)
-  if (!GROQ_API_KEY || GROQ_API_KEY.trim() === "" || GROQ_API_KEY.includes("placeholder")) {
-    console.warn("Groq API Key is missing and Edge Function was unreachable");
-    onChunk(GROQ_FALLBACK_MESSAGE);
-    return;
-  }
-
-  // Use the primary model for streaming to ensure best performance
-  const model = GROQ_MODELS[0];
-
-  try {
-    const response = await fetch(GROQ_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: model,
-        messages: apiMessages,
-        max_tokens: 1200,
-        temperature: 0.4,
-        top_p: 0.9,
-        stream: true,
-      }),
-    });
-
-    if (!response.ok) {
-      console.warn(`Groq streaming API returned non-OK status: ${response.status}`);
-      const fallbackResponse = await sendChatMessage(messages, userContext);
-      onChunk(fallbackResponse);
-      return;
-    }
-
-    const reader = response.body?.getReader();
-    const decoder = new TextDecoder();
-    let accumulatedContent = "";
-
-    if (!reader) throw new Error("Could not get reader from response body");
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split("\n").filter((line) => line.trim() !== "");
-
-      for (const line of lines) {
-        if (line.startsWith("data: ")) {
-          const dataStr = line.replace("data: ", "").trim();
-          if (dataStr === "[DONE]") continue;
-
-          try {
-            const data = JSON.parse(dataStr);
-            const content = data.choices?.[0]?.delta?.content || "";
-            if (content) {
-              accumulatedContent += content;
-              onChunk(accumulatedContent);
-            }
-          } catch (e) {
-            console.warn("Error parsing stream chunk", e);
-          }
-        }
-      }
-    }
-  } catch (error) {
-    console.error("Streaming error:", error);
-    // Fallback to non-streaming if streaming fails
-    const fallbackResponse = await sendChatMessage(messages, userContext);
-    onChunk(fallbackResponse);
-  }
+  onChunk(GROQ_FALLBACK_MESSAGE);
 }
 
 // Off-topic detection

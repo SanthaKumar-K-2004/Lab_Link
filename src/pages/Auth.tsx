@@ -35,6 +35,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { emitSync, subscribeSync } from "@/lib/realtimeSync";
+import { getSafeRedirectPath } from "@/lib/printQrLabel";
 import Iridescence from "@/components/Iridescence";
 import { z } from "zod";
 import { motion, AnimatePresence } from "framer-motion";
@@ -334,8 +335,11 @@ export default function Auth() {
   useEffect(() => {
     if (!loading && user && mode !== "reset_password") {
       const urlParams = new URLSearchParams(window.location.search);
-      const redirectTo = urlParams.get("redirect");
-      navigate(redirectTo || "/dashboard");
+      const redirectTo = getSafeRedirectPath(
+        urlParams.get("redirect"),
+        "/dashboard",
+      );
+      navigate(redirectTo);
     }
   }, [user, loading, mode, navigate]);
 
@@ -347,10 +351,6 @@ export default function Auth() {
     if (errors[name]) {
       setErrors({ ...errors, [name]: "" });
     }
-  };
-
-  const generateOTP = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
   };
 
   const validateForm = (): boolean => {
@@ -395,24 +395,6 @@ export default function Auth() {
   };
 
   const sendVerificationOTP = async (email: string, name: string) => {
-    const otpCode = generateOTP();
-
-    const { error: otpError } = await supabase.rpc("create_otp", {
-      p_email: email,
-      p_otp: otpCode,
-    });
-
-    if (otpError) {
-      console.error("OTP create error:", otpError);
-      if (
-        otpError.message?.includes("rate") ||
-        otpError.message?.includes("Too many")
-      ) {
-        throw new Error("Too many OTP requests. Please wait a few minutes.");
-      }
-      throw new Error("Failed to generate OTP");
-    }
-
     const { data, error: emailError } = await supabase.functions.invoke(
       "send-email",
       {
@@ -420,7 +402,6 @@ export default function Auth() {
           type: "verification",
           to: email,
           name,
-          otp: otpCode,
         },
       },
     );

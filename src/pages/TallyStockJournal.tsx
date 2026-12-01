@@ -139,8 +139,12 @@ export default function TallyStockJournal() {
   };
 
   const handleRecordAndPost = async () => {
-    if (!entry.entity_id || entry.quantity <= 0) {
-      toast.error("Please select an item and enter quantity");
+    if (
+      !entry.entity_id ||
+      !Number.isFinite(entry.quantity) ||
+      entry.quantity <= 0
+    ) {
+      toast.error("Please select an item and enter a valid positive quantity");
       return;
     }
 
@@ -157,6 +161,11 @@ export default function TallyStockJournal() {
           .single();
 
         const currentQty = chem?.current_quantity || 0;
+        if (entry.quantity > currentQty) {
+          toast.error(`Insufficient stock: only ${currentQty} ${entry.unit} available`);
+          setSaving(false);
+          return;
+        }
 
         const { data: txn, error: txnError } = await supabase
           .from("chemical_transactions")
@@ -193,6 +202,11 @@ export default function TallyStockJournal() {
           .single();
 
         const currentQty = item?.current_quantity || 0;
+        if (entry.quantity > currentQty) {
+          toast.error(`Insufficient stock: only ${currentQty} ${entry.unit} available`);
+          setSaving(false);
+          return;
+        }
 
         const { data: txn, error: txnError } = await supabase
           .from("item_transactions")

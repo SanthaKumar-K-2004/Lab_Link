@@ -1,6 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import {
+  exportSheetsToXlsx,
+  parseSpreadsheetFile,
+} from "@/lib/spreadsheet";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -62,7 +66,6 @@ import {
   Search,
   CheckSquare,
 } from "lucide-react";
-import * as XLSX from "xlsx";
 
 // ─── Mappable DB fields ──────────────────────────────────────────────────────
 const DB_FIELDS = [
@@ -569,12 +572,16 @@ function downloadTemplate() {
     "",
   ];
 
-  const ws = XLSX.utils.aoa_to_sheet([headerRow, exampleRow1, exampleRow2]);
-  // Set column widths
-  ws["!cols"] = headerRow.map(() => ({ wch: 20 }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "LabLink Import Template");
-  XLSX.writeFile(wb, "LabLink_Import_Template.xlsx");
+  void exportSheetsToXlsx(
+    [
+      {
+        name: "LabLink Import Template",
+        rows: [headerRow, exampleRow1, exampleRow2],
+        colWidths: headerRow.map(() => 20),
+      },
+    ],
+    "LabLink_Import_Template.xlsx",
+  );
 }
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -706,44 +713,36 @@ export function BulkImportWizard({
 
   // ─── File Handling ───────────────────────────────────────────────────────
   const handleFile = useCallback(
-    (file: File) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = e.target?.result;
-          const workbook = XLSX.read(data, { type: "binary" });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          const jsonData = XLSX.utils.sheet_to_json<any>(sheet, { defval: "" });
+    async (file: File) => {
+      try {
+        const jsonData = await parseSpreadsheetFile(file);
 
-          if (jsonData.length === 0) {
-            toast({
-              variant: "destructive",
-              title: "Empty File",
-              description: "The uploaded file contains no data rows.",
-            });
-            return;
-          }
-
-          const fileHeaders = Object.keys(jsonData[0]);
-          setHeaders(fileHeaders);
-          setRawData(jsonData);
-          setColumnMapping(autoDetectMapping(fileHeaders));
-          setStep("map");
-
-          toast({
-            title: "File Parsed",
-            description: `Found ${jsonData.length} rows and ${fileHeaders.length} columns.`,
-          });
-        } catch (err: any) {
+        if (jsonData.length === 0) {
           toast({
             variant: "destructive",
-            title: "Parse Error",
-            description: err.message,
+            title: "Empty File",
+            description: "The uploaded file contains no data rows.",
           });
+          return;
         }
-      };
-      reader.readAsBinaryString(file);
+
+        const fileHeaders = Object.keys(jsonData[0]);
+        setHeaders(fileHeaders);
+        setRawData(jsonData);
+        setColumnMapping(autoDetectMapping(fileHeaders));
+        setStep("map");
+
+        toast({
+          title: "File Parsed",
+          description: `Found ${jsonData.length} rows and ${fileHeaders.length} columns.`,
+        });
+      } catch (err: any) {
+        toast({
+          variant: "destructive",
+          title: "Parse Error",
+          description: err.message,
+        });
+      }
     },
     [toast],
   );
@@ -1867,13 +1866,13 @@ export function BulkImportWizard({
                   Drop your file here or click to browse
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Supports CSV, XLSX, XLS files
+                  Supports CSV and XLSX files
                 </p>
                 <input
                   id="bulk-file-input"
                   type="file"
                   title="Upload file"
-                  accept=".csv,.xlsx,.xls"
+                  accept=".csv,.xlsx"
                   className="hidden"
                   onChange={handleFileInput}
                 />

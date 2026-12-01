@@ -392,7 +392,7 @@ export class MockSupabaseClient {
         }
         return { data: false, error: new Error("Invalid or expired OTP") };
       }
-      case "kiosk_checkout": {
+      case "custody_checkout": {
         const { p_item_id, p_due_date } = args;
         if (!this.currentUser) {
           return { data: { success: false, error: "Unauthenticated" }, error: null };
@@ -414,7 +414,7 @@ export class MockSupabaseClient {
         });
         return { data: { success: true, issued_item_id: issuedId }, error: null };
       }
-      case "kiosk_return": {
+      case "custody_return": {
         const { p_issued_item_id } = args;
         const issued = this.db.issued_items.find((i) => i.id === p_issued_item_id);
         if (!issued) {

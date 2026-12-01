@@ -56,7 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import { exportRowsToCsv } from "@/lib/spreadsheet";
 
 interface AuditLog {
   id: string;
@@ -505,13 +505,9 @@ export default function AuditLogs() {
         New_Values: log.new_values ? JSON.stringify(log.new_values) : "",
       }));
 
-      const ws = XLSX.utils.json_to_sheet(wsData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Audit Logs");
-      XLSX.writeFile(
-        wb,
+      exportRowsToCsv(
+        wsData,
         `LabLink_Audit_Logs_${format(new Date(), "yyyyMMdd_HHmmss")}.csv`,
-        { bookType: "csv" },
       );
 
       toast({

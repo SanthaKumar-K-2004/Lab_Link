@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { printQrLabel } from "@/lib/printQrLabel";
 import { ImageZoomModal } from "@/components/ui/ImageZoomModal";
 import { BorrowRequestDialog } from "@/components/ui/BorrowRequestDialog";
 import { ReportIssueDialog } from "@/components/ui/ReportIssueDialog";
@@ -757,31 +758,11 @@ export default function ItemDetailPage() {
 
   const printQR = () => {
     if (!qrDataUrl) return;
-    const escapeHtml = (str: string) =>
-      str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    const safeName = escapeHtml(item?.name || "Item");
-    const safeCode = escapeHtml(item?.item_code || "");
-    const printWindow = window.open("", "_blank");
-    if (printWindow) {
-      printWindow.document.write(`
-        <html>
-          <head><title>QR Code - ${safeName}</title></head>
-          <body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;font-family:system-ui,-apple-system,sans-serif;">
-            <div style="padding:32px;border:1px solid #e5e7eb;border-radius:16px;text-align:center;">
-              <img src="${qrDataUrl}" alt="QR Code" style="width:200px;height:200px;"/>
-              <p style="margin-top:16px;font-size:12px;color:#6b7280;font-family:monospace;">${safeCode}</p>
-              <p style="font-size:18px;font-weight:600;margin-top:8px;color:#1e293b;">${safeName}</p>
-            </div>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.print();
-    }
+    printQrLabel({
+      dataUrl: qrDataUrl,
+      itemName: item?.name || "Item",
+      itemCode: item?.item_code || "",
+    });
   };
 
   const handleBorrow = () => {

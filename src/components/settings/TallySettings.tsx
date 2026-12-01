@@ -33,6 +33,11 @@ export function TallySettings() {
     port: 9000,
     company_name: "",
     is_enabled: false,
+    use_edge_relay: true,
+    buyer_gstin: "",
+    buyer_address: "",
+    buyer_state: "",
+    buyer_pincode: "",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -178,6 +183,84 @@ export function TallySettings() {
                 }
                 placeholder="Your Company Name in Tally"
               />
+            </div>
+          </div>
+
+          {/* Server Relay Option */}
+          <div className="flex items-center justify-between rounded-lg border p-4">
+            <div>
+              <Label className="text-sm font-medium">
+                Use Secure Server Relay (<code>tally-proxy</code>)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Routes <code>https://</code> requests via Supabase Edge Function so bridge tokens &amp; GSP API keys never touch the browser.
+              </p>
+            </div>
+            <Switch
+              checked={config.use_edge_relay !== false}
+              onCheckedChange={(checked) =>
+                setConfig({ ...config, use_edge_relay: checked })
+              }
+            />
+          </div>
+
+          {/* Institution Buyer GST / E-Invoice Details */}
+          <div className="rounded-lg border p-4 space-y-3">
+            <div>
+              <Label className="text-sm font-medium">
+                Institution GST / E-Invoice Buyer Details
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Used to populate BuyerDtls (GSTIN, State Code, Pincode) in GST E-Invoice JSON &amp; IRP requests.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="buyer-gstin" className="text-xs">Institution GSTIN</Label>
+                <Input
+                  id="buyer-gstin"
+                  value={config.buyer_gstin || ""}
+                  maxLength={15}
+                  onChange={(e) =>
+                    setConfig({ ...config, buyer_gstin: e.target.value.toUpperCase() })
+                  }
+                  placeholder="29ABCDE1234F1Z5"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="buyer-state" className="text-xs">State</Label>
+                <Input
+                  id="buyer-state"
+                  value={config.buyer_state || ""}
+                  onChange={(e) =>
+                    setConfig({ ...config, buyer_state: e.target.value })
+                  }
+                  placeholder="Karnataka"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="buyer-pincode" className="text-xs">Pincode</Label>
+                <Input
+                  id="buyer-pincode"
+                  value={config.buyer_pincode || ""}
+                  maxLength={6}
+                  onChange={(e) =>
+                    setConfig({ ...config, buyer_pincode: e.target.value.replace(/\D/g, "") })
+                  }
+                  placeholder="560001"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="buyer-address" className="text-xs">Address</Label>
+                <Input
+                  id="buyer-address"
+                  value={config.buyer_address || ""}
+                  onChange={(e) =>
+                    setConfig({ ...config, buyer_address: e.target.value })
+                  }
+                  placeholder="Campus Road"
+                />
+              </div>
             </div>
           </div>
 

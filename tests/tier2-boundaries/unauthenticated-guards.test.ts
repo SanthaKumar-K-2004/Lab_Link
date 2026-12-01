@@ -6,11 +6,11 @@ describe("Tier 2: Boundary & Corner Cases — Unauthenticated & Unauthorized Gua
     mockSupabase.reset();
   });
 
-  it("blocks kiosk checkout when user session is null", async () => {
+  it("blocks checkout when user session is null", async () => {
     mockSupabase.setCurrentUser(null);
     expect(mockSupabase.currentUser).toBeNull();
 
-    const rpcRes = await mockSupabase.rpc("kiosk_checkout", {
+    const rpcRes = await mockSupabase.rpc("custody_checkout", {
       p_item_id: "11111111-1111-1111-1111-111111111111",
       p_due_date: new Date().toISOString(),
     });
@@ -49,7 +49,7 @@ describe("Tier 2: Boundary & Corner Cases — Unauthenticated & Unauthorized Gua
   it("blocks non-existent records on return operations", async () => {
     mockSupabase.setCurrentUser("user-student-1");
 
-    const rpcRes = await mockSupabase.rpc("kiosk_return", {
+    const rpcRes = await mockSupabase.rpc("custody_return", {
       p_issued_item_id: "non-existent-issued-id",
     });
 

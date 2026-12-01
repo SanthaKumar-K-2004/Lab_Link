@@ -1,83 +1,60 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-
-function getCorsHeaders(req: Request) {
-  const origin = req.headers.get("origin") || "*";
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-}
+import {
+  getCorsHeaders,
+  jsonResponse,
+  handleHealthz,
+  isValidUuid,
+  logStructured,
+} from "../_shared/security.ts";
 
 interface DeleteUserRequest {
   user_id: string;
 }
 
 const handler = async (req: Request): Promise<Response> => {
-  const corsHeaders = getCorsHeaders(req);
+  const requestId = crypto.randomUUID();
+  const corsHeaders = getCorsHeaders(req, "GET, POST, OPTIONS");
+
+  const healthResp = handleHealthz(req, "delete-user", corsHeaders);
+  if (healthResp) return healthResp;
 
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
-  try {
-    console.log("=== Delete User Function Started ===");
+  if (req.method !== "POST") {
+    return jsonResponse({ success: false, error: "Method not allowed" }, 405, corsHeaders);
+  }
 
+  try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseServiceKey) {
-      console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-      return new Response(
-        JSON.stringify({ success: false, error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+      return jsonResponse({ success: false, error: "Server configuration error" }, 500, corsHeaders);
     }
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-      auth: { autoRefreshToken: false, persistSession: false }
+      auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    // Get authorization header
     const authHeader = req.headers.get("authorization");
-    const apiKey = req.headers.get("apikey");
-    
-    if (!authHeader && !apiKey) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Authorization required" }),
-        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+    if (!authHeader) {
+      return jsonResponse({ success: false, error: "Authorization required" }, 401, corsHeaders);
     }
 
-    // Verify requesting user
-    let requestingUser = null;
-    
-    if (authHeader) {
-      const token = authHeader.replace(/^Bearer\s+/i, "");
-      const { data, error: authError } = await supabaseAdmin.auth.getUser(token);
-      
-      if (authError) {
-        console.error("Auth error:", authError.message);
-        if (!apiKey) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Session expired. Please refresh the page and try again." }),
-            { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
-          );
-        }
-      } else {
-        requestingUser = data.user;
-      }
-    }
-    
-    if (!requestingUser) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Could not verify user. Please log out and log back in." }),
-        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const { data, error: authError } = await supabaseAdmin.auth.getUser(token);
+    if (authError || !data?.user) {
+      return jsonResponse(
+        { success: false, error: "Session expired. Please refresh and sign in again." },
+        401,
+        corsHeaders,
       );
     }
+    const requestingUser = data.user;
 
-    // Check admin role
     const { data: roleData } = await supabaseAdmin
       .from("user_roles")
       .select("role")
@@ -85,22 +62,18 @@ const handler = async (req: Request): Promise<Response> => {
       .single();
 
     if (!roleData || roleData.role !== "admin") {
-      return new Response(
-        JSON.stringify({ success: false, error: "Only admins can delete users" }),
-        { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+      return jsonResponse({ success: false, error: "Only admins can delete users" }, 403, corsHeaders);
     }
 
-    // Parse request body
     const { user_id }: DeleteUserRequest = await req.json();
-    console.log("Deleting user:", user_id);
-
-    if (!user_id) {
-      return new Response(
-        JSON.stringify({ success: false, error: "User ID is required" }),
-        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+    if (!isValidUuid(user_id)) {
+      return jsonResponse({ success: false, error: "Valid user_id UUID is required" }, 400, corsHeaders);
     }
+
+    logStructured("INFO", "delete-user", requestId, "deleting_user", {
+      adminId: requestingUser.id,
+      targetUserId: user_id,
+    });
 
     // Check if trying to delete own account
     if (user_id === requestingUser.id) {

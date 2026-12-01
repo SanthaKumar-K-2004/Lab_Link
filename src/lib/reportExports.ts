@@ -5,7 +5,7 @@
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+import { exportSheetsToXlsx } from '@/lib/spreadsheet';
 import { format } from 'date-fns';
 
 // ============================================================================
@@ -523,9 +523,6 @@ export function generateBorrowHistoryExcel(
   data: BorrowReportRow[],
   filters: ReportFilters
 ): void {
-  const workbook = XLSX.utils.book_new();
-
-  // Summary sheet
   const summaryData = [
     ['LabLink Borrow/Return History Report'],
     ['Generated', format(new Date(), 'MMM dd, yyyy HH:mm')],
@@ -542,11 +539,6 @@ export function generateBorrowHistoryExcel(
     summaryData.push(['Period', `${filters.dateFrom} to ${filters.dateTo}`]);
   }
 
-  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
-  summarySheet['!cols'] = [{ wch: 25 }, { wch: 30 }];
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
-
-  // Detailed data sheet
   const detailData = [
     [
       'Request ID', 'Item Name', 'Item Code', 'Category', 'Department',
@@ -579,17 +571,6 @@ export function generateBorrowHistoryExcel(
     ]),
   ];
 
-  const detailSheet = XLSX.utils.aoa_to_sheet(detailData);
-  detailSheet['!cols'] = [
-    { wch: 36 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 },
-    { wch: 20 }, { wch: 25 }, { wch: 8 }, { wch: 30 },
-    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
-    { wch: 18 }, { wch: 18 }, { wch: 20 },
-    { wch: 12 }, { wch: 18 }, { wch: 12 }, { wch: 30 },
-  ];
-  XLSX.utils.book_append_sheet(workbook, detailSheet, 'Borrow History');
-
-  // Status breakdown sheet
   const statusData = [
     ['Status', 'Count', 'Percentage'],
     ['Pending', data.filter(r => r.status === 'pending').length, data.length > 0 ? ((data.filter(r => r.status === 'pending').length / data.length) * 100).toFixed(1) + '%' : '0%'],
@@ -597,20 +578,29 @@ export function generateBorrowHistoryExcel(
     ['Returned', data.filter(r => r.status === 'returned').length, data.length > 0 ? ((data.filter(r => r.status === 'returned').length / data.length) * 100).toFixed(1) + '%' : '0%'],
     ['Rejected', data.filter(r => r.status === 'rejected').length, data.length > 0 ? ((data.filter(r => r.status === 'rejected').length / data.length) * 100).toFixed(1) + '%' : '0%'],
   ];
-  const statusSheet = XLSX.utils.aoa_to_sheet(statusData);
-  XLSX.utils.book_append_sheet(workbook, statusSheet, 'By Status');
 
-  XLSX.writeFile(workbook, `lablink-borrow-history-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  void exportSheetsToXlsx(
+    [
+      { name: 'Summary', rows: summaryData, colWidths: [25, 30] },
+      {
+        name: 'Borrow History',
+        rows: detailData,
+        colWidths: [
+          36, 25, 15, 15, 15, 20, 25, 8, 30, 12, 12, 12, 12, 18, 18, 20, 12, 18, 12, 30,
+        ],
+      },
+      { name: 'By Status', rows: statusData },
+    ],
+    `lablink-borrow-history-${format(new Date(), 'yyyy-MM-dd')}.xlsx`,
+  );
 }
 
 export function generateItemDetailsExcel(
   data: ItemReportRow[],
   filters: ReportFilters
 ): void {
-  const workbook = XLSX.utils.book_new();
   const totalValue = data.reduce((sum, item) => sum + (item.purchasePrice || 0), 0);
 
-  // Summary sheet
   const summaryData = [
     ['LabLink Item Inventory Report'],
     ['Generated', format(new Date(), 'MMM dd, yyyy HH:mm')],
@@ -624,10 +614,6 @@ export function generateItemDetailsExcel(
     ['Damaged', data.filter(i => i.status === 'damaged').length],
   ];
 
-  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
-
-  // Detailed items sheet
   const detailData = [
     [
       'Item Code', 'Name', 'Description', 'Category', 'Department',
@@ -656,16 +642,6 @@ export function generateItemDetailsExcel(
     ]),
   ];
 
-  const detailSheet = XLSX.utils.aoa_to_sheet(detailData);
-  detailSheet['!cols'] = [
-    { wch: 15 }, { wch: 30 }, { wch: 40 }, { wch: 15 }, { wch: 15 },
-    { wch: 15 }, { wch: 10 }, { wch: 15 }, { wch: 12 },
-    { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 20 },
-    { wch: 12 }, { wch: 12 }, { wch: 20 }, { wch: 12 },
-  ];
-  XLSX.utils.book_append_sheet(workbook, detailSheet, 'All Items');
-
-  // By category sheet
   const categoryMap = new Map<string, { count: number; value: number }>();
   data.forEach(item => {
     const cat = item.category || 'Uncategorized';
@@ -678,21 +654,27 @@ export function generateItemDetailsExcel(
 
   const categoryData = [
     ['Category', 'Item Count', 'Total Value (Rs.)'],
-    ...Array.from(categoryMap.entries()).map(([cat, data]) => [cat, data.count, data.value]),
+    ...Array.from(categoryMap.entries()).map(([cat, row]) => [cat, row.count, row.value]),
   ];
-  const categorySheet = XLSX.utils.aoa_to_sheet(categoryData);
-  XLSX.utils.book_append_sheet(workbook, categorySheet, 'By Category');
 
-  XLSX.writeFile(workbook, `lablink-items-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  void exportSheetsToXlsx(
+    [
+      { name: 'Summary', rows: summaryData },
+      {
+        name: 'All Items',
+        rows: detailData,
+        colWidths: [15, 30, 40, 15, 15, 15, 10, 15, 12, 20, 15, 15, 20, 12, 12, 20, 12],
+      },
+      { name: 'By Category', rows: categoryData },
+    ],
+    `lablink-items-${format(new Date(), 'yyyy-MM-dd')}.xlsx`,
+  );
 }
 
 export function generateMembersExcel(
   data: MemberReportRow[],
   filters: ReportFilters
 ): void {
-  const workbook = XLSX.utils.book_new();
-
-  // Summary sheet
   const summaryData = [
     ['LabLink Members Report'],
     ['Generated', format(new Date(), 'MMM dd, yyyy HH:mm')],
@@ -705,10 +687,6 @@ export function generateMembersExcel(
     ['Student', data.filter(m => m.role === 'student').length, data.filter(m => m.role === 'student' && m.isActive).length, data.filter(m => m.role === 'student' && m.isVerified).length],
   ];
 
-  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
-
-  // All members sheet
   const memberData = [
     ['ID', 'Full Name', 'Email', 'Phone', 'Role', 'Department', 'College', 'Active', 'Verified', 'Joined', 'Last Login'],
     ...data.map(row => [
@@ -726,14 +704,17 @@ export function generateMembersExcel(
     ]),
   ];
 
-  const memberSheet = XLSX.utils.aoa_to_sheet(memberData);
-  memberSheet['!cols'] = [
-    { wch: 36 }, { wch: 25 }, { wch: 30 }, { wch: 15 }, { wch: 12 },
-    { wch: 15 }, { wch: 20 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 12 },
-  ];
-  XLSX.utils.book_append_sheet(workbook, memberSheet, 'All Members');
-
-  XLSX.writeFile(workbook, `lablink-members-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  void exportSheetsToXlsx(
+    [
+      { name: 'Summary', rows: summaryData },
+      {
+        name: 'All Members',
+        rows: memberData,
+        colWidths: [36, 25, 30, 15, 12, 15, 20, 8, 10, 12, 12],
+      },
+    ],
+    `lablink-members-${format(new Date(), 'yyyy-MM-dd')}.xlsx`,
+  );
 }
 
 export function generateDamageMaintenanceExcel(
@@ -741,10 +722,8 @@ export function generateDamageMaintenanceExcel(
   maintenanceData: MaintenanceReportRow[],
   filters: ReportFilters
 ): void {
-  const workbook = XLSX.utils.book_new();
   const totalMaintenanceCost = maintenanceData.reduce((sum, m) => sum + (m.cost || 0), 0);
 
-  // Summary sheet
   const summaryData = [
     ['LabLink Damage & Maintenance Report'],
     ['Generated', format(new Date(), 'MMM dd, yyyy HH:mm')],
@@ -763,10 +742,6 @@ export function generateDamageMaintenanceExcel(
     ['Completed', maintenanceData.filter(m => m.status === 'completed').length],
   ];
 
-  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
-
-  // Damage reports sheet
   const damageSheetData = [
     ['ID', 'Item Name', 'Item Code', 'Damage Type', 'Severity', 'Description', 'Status', 'Reported By', 'Reported Date', 'Reviewed By', 'Reviewed Date', 'Resolution Notes'],
     ...damageData.map(row => [
@@ -785,10 +760,6 @@ export function generateDamageMaintenanceExcel(
     ]),
   ];
 
-  const damageSheet = XLSX.utils.aoa_to_sheet(damageSheetData);
-  XLSX.utils.book_append_sheet(workbook, damageSheet, 'Damage Reports');
-
-  // Maintenance records sheet
   const maintenanceSheetData = [
     ['ID', 'Item Name', 'Item Code', 'Reason', 'Status', 'Assigned To', 'Start Date', 'Est. Completion', 'Actual Completion', 'Cost (Rs.)', 'Repair Notes', 'Parts Used'],
     ...maintenanceData.map(row => [
@@ -807,10 +778,14 @@ export function generateDamageMaintenanceExcel(
     ]),
   ];
 
-  const maintenanceSheet = XLSX.utils.aoa_to_sheet(maintenanceSheetData);
-  XLSX.utils.book_append_sheet(workbook, maintenanceSheet, 'Maintenance Records');
-
-  XLSX.writeFile(workbook, `lablink-damage-maintenance-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  void exportSheetsToXlsx(
+    [
+      { name: 'Summary', rows: summaryData },
+      { name: 'Damage Reports', rows: damageSheetData },
+      { name: 'Maintenance Records', rows: maintenanceSheetData },
+    ],
+    `lablink-damage-maintenance-${format(new Date(), 'yyyy-MM-dd')}.xlsx`,
+  );
 }
 
 // Student personal history Excel
@@ -818,8 +793,6 @@ export function generateStudentHistoryExcel(
   data: BorrowReportRow[],
   studentName: string
 ): void {
-  const workbook = XLSX.utils.book_new();
-
   const sheetData = [
     ['My Borrow History - ' + studentName],
     ['Generated', format(new Date(), 'MMM dd, yyyy HH:mm')],
@@ -836,13 +809,16 @@ export function generateStudentHistoryExcel(
     ]),
   ];
 
-  const sheet = XLSX.utils.aoa_to_sheet(sheetData);
-  sheet['!cols'] = [
-    { wch: 30 }, { wch: 15 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 40 },
-  ];
-  XLSX.utils.book_append_sheet(workbook, sheet, 'My History');
-
-  XLSX.writeFile(workbook, `my-borrow-history-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  void exportSheetsToXlsx(
+    [
+      {
+        name: 'My History',
+        rows: sheetData,
+        colWidths: [30, 15, 10, 12, 12, 12, 40],
+      },
+    ],
+    `my-borrow-history-${format(new Date(), 'yyyy-MM-dd')}.xlsx`,
+  );
 }
 
 // ============================================================================
@@ -923,10 +899,8 @@ export function generateTechnicianRepairsExcel(
   data: MaintenanceReportRow[],
   technicianName: string
 ): void {
-  const workbook = XLSX.utils.book_new();
   const totalCost = data.reduce((sum, r) => sum + (r.cost || 0), 0);
 
-  // Summary sheet
   const summaryData = [
     ['My Repair Records - ' + technicianName],
     ['Generated', format(new Date(), 'MMM dd, yyyy HH:mm')],
@@ -939,10 +913,6 @@ export function generateTechnicianRepairsExcel(
     ['Total Cost (Rs.)', totalCost],
   ];
 
-  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
-
-  // Repairs sheet
   const repairsData = [
     ['Item Name', 'Item Code', 'Reason', 'Status', 'Start Date', 'Est. Completion', 'Actual Completion', 'Cost (Rs.)', 'Repair Notes', 'Parts Used'],
     ...data.map(row => [
@@ -959,13 +929,16 @@ export function generateTechnicianRepairsExcel(
     ]),
   ];
 
-  const repairsSheet = XLSX.utils.aoa_to_sheet(repairsData);
-  repairsSheet['!cols'] = [
-    { wch: 25 }, { wch: 15 }, { wch: 30 }, { wch: 12 }, { wch: 12 },
-    { wch: 15 }, { wch: 15 }, { wch: 12 }, { wch: 35 }, { wch: 25 },
-  ];
-  XLSX.utils.book_append_sheet(workbook, repairsSheet, 'My Repairs');
-
-  XLSX.writeFile(workbook, `my-repairs-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  void exportSheetsToXlsx(
+    [
+      { name: 'Summary', rows: summaryData },
+      {
+        name: 'My Repairs',
+        rows: repairsData,
+        colWidths: [25, 15, 30, 12, 12, 15, 15, 12, 35, 25],
+      },
+    ],
+    `my-repairs-${format(new Date(), 'yyyy-MM-dd')}.xlsx`,
+  );
 }
 

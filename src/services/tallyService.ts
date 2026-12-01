@@ -40,6 +40,11 @@ export interface TallyConfig {
   company_name: string;
   is_enabled: boolean;
   last_sync_at?: string;
+  use_edge_relay?: boolean;
+  buyer_gstin?: string;
+  buyer_address?: string;
+  buyer_state?: string;
+  buyer_pincode?: string;
 }
 
 export interface SyncResult {
@@ -57,6 +62,7 @@ const PROHIBITED_HOSTS = new Set([
   "169.254.170.2",
   "metadata.google.internal",
   "0.0.0.0",
+  "fd00:ec2::254",
 ]);
 
 export function resolveTallyUrl(config: Pick<TallyConfig, "host" | "port">): string {
@@ -73,10 +79,14 @@ export function resolveTallyUrl(config: Pick<TallyConfig, "host" | "port">): str
     throw new Error(`Invalid Tally host URL: ${config.host}`);
   }
 
-  const hostname = parsed.hostname.toLowerCase();
-  if (PROHIBITED_HOSTS.has(hostname)) {
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    PROHIBITED_HOSTS.has(hostname) ||
+    hostname.startsWith("169.254.") ||
+    hostname.endsWith(".internal")
+  ) {
     throw new Error(
-      "Prohibited host: Cloud instance metadata endpoints cannot be targeted.",
+      "Prohibited host: Cloud instance metadata or internal endpoints cannot be targeted.",
     );
   }
 
@@ -98,8 +108,10 @@ export function resolveTallyUrl(config: Pick<TallyConfig, "host" | "port">): str
 }
 
 // ==========================================
-// Low-level HTTP POST to Tally
+// Low-level HTTP POST to Tally (with 15s timeout & optional Edge Relay)
 // ==========================================
+const TALLY_REQUEST_TIMEOUT_MS = 15_000;
+
 async function postToTally(xml: string, config: TallyConfig): Promise<string> {
   const url = resolveTallyUrl(config);
   const isHttps =
@@ -112,6 +124,31 @@ async function postToTally(xml: string, config: TallyConfig): Promise<string> {
     );
   }
 
+  // When running HTTPS with an HTTPS bridge URL and Edge Relay enabled, route through tally-proxy
+  // so X-Tally-Bridge-Token stays server-side and CORS is handled uniformly.
+  if (url.startsWith("https://") && config.use_edge_relay !== false) {
+    try {
+      const { data, error } = await supabase.functions.invoke("tally-proxy", {
+        body: {
+          action: "relay",
+          targetUrl: url,
+          xml,
+        },
+      });
+      if (!error && data?.success && typeof data.responseXml === "string") {
+        return data.responseXml;
+      }
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+    } catch (relayErr: any) {
+      // Fall back to direct HTTPS fetch only if Edge Function was unreached; propagate upstream relay errors
+      if (relayErr?.message && !relayErr.message.includes("Failed to send a request")) {
+        throw relayErr;
+      }
+    }
+  }
+
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -119,6 +156,7 @@ async function postToTally(xml: string, config: TallyConfig): Promise<string> {
         "Content-Type": "application/xml",
       },
       body: xml,
+      signal: AbortSignal.timeout(TALLY_REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -129,6 +167,11 @@ async function postToTally(xml: string, config: TallyConfig): Promise<string> {
 
     return await response.text();
   } catch (err: any) {
+    if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+      throw new Error(
+        `Tally connection timed out after 15s (${url}). Verify TallyPrime is running.`,
+      );
+    }
     if (isHttps && url.startsWith("http://")) {
       throw new Error(
         `Mixed Content Blocked: Browser cannot connect to insecure Tally endpoint (${url}) from an HTTPS origin. ` +
@@ -280,26 +323,42 @@ export async function saveTallyConfig(
   config: Partial<TallyConfig>,
 ): Promise<boolean> {
   const existing = await getTallyConfig();
+  const basePayload = {
+    host: config.host || "localhost",
+    port: config.port || 9000,
+    company_name: config.company_name || "",
+    is_enabled: config.is_enabled ?? false,
+  };
+  const extendedPayload = {
+    ...basePayload,
+    use_edge_relay: config.use_edge_relay ?? true,
+    buyer_gstin: config.buyer_gstin || "",
+    buyer_address: config.buyer_address || "",
+    buyer_state: config.buyer_state || "",
+    buyer_pincode: config.buyer_pincode || "",
+  };
 
   if (existing?.id) {
     const { error } = await supabase
       .from("tally_config" as any)
-      .update({
-        host: config.host,
-        port: config.port,
-        company_name: config.company_name,
-        is_enabled: config.is_enabled,
-      })
+      .update(extendedPayload)
       .eq("id", existing.id);
-    return !error;
+    if (!error) return true;
+    // Fallback if extended migration columns are not applied remotely yet
+    const { error: baseErr } = await supabase
+      .from("tally_config" as any)
+      .update(basePayload)
+      .eq("id", existing.id);
+    return !baseErr;
   } else {
-    const { error } = await supabase.from("tally_config" as any).insert({
-      host: config.host || "localhost",
-      port: config.port || 9000,
-      company_name: config.company_name || "",
-      is_enabled: config.is_enabled || false,
-    });
-    return !error;
+    const { error } = await supabase
+      .from("tally_config" as any)
+      .insert(extendedPayload);
+    if (!error) return true;
+    const { error: baseErr } = await supabase
+      .from("tally_config" as any)
+      .insert(basePayload);
+    return !baseErr;
   }
 }
 
@@ -1500,4 +1559,40 @@ export async function exportPurchaseVoucherXml(
   });
 
   return { xml, poNumber: poData.po_number };
+}
+
+export async function submitEInvoiceToIrp(
+  eInvoiceJsonString: string,
+): Promise<{ success: boolean; data?: unknown; message: string }> {
+  try {
+    const eInvoicePayload = JSON.parse(eInvoiceJsonString);
+    const { data, error } = await supabase.functions.invoke("tally-proxy", {
+      body: {
+        action: "generate_einvoice",
+        eInvoicePayload,
+      },
+    });
+    if (error) {
+      return {
+        success: false,
+        message: error.message || "Failed to reach GST IRP relay",
+      };
+    }
+    if (!data?.success) {
+      return {
+        success: false,
+        message: data?.error || "IRP rejected or credentials unconfigured",
+      };
+    }
+    return {
+      success: true,
+      data: data.data,
+      message: "E-Invoice submitted to IRP successfully",
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: err?.message || "Invalid E-Invoice JSON payload",
+    };
+  }
 }

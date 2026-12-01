@@ -1,15 +1,19 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { SmtpClient } from "https://deno.land/x/smtp@v0.7.0/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import {
+  getCorsHeaders,
+  jsonResponse,
+  handleHealthz,
+  escapeHtml,
+  sanitizeAppUrl,
+  logStructured,
+} from "../_shared/security.ts";
 
-function getCorsHeaders(req: Request) {
-  const origin = req.headers.get("origin") || "*";
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
+function generateSecureOtp(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
 }
 
 interface EmailRequest {
@@ -83,7 +87,20 @@ const getEmailTemplate = (
     </style>
   `;
 
-  const loginUrl = data.loginUrl || "https://lab-link-ten.vercel.app/auth";
+  const loginUrl = escapeHtml(
+    sanitizeAppUrl(data.loginUrl, "https://lab-link-ten.vercel.app/auth"),
+  );
+  const safeName = escapeHtml(data.name || "User");
+  const safeEmail = escapeHtml(data.email || data.to);
+  const safePassword = escapeHtml(data.password || "********");
+  const safeRole = escapeHtml(data.role || "User");
+  const safeOtp = escapeHtml(data.otp || "------");
+  const safeConfirmUrl = escapeHtml(
+    sanitizeAppUrl(
+      data.confirmationLink,
+      "https://lab-link-ten.vercel.app/auth",
+    ),
+  );
 
   switch (type) {
     case "verification":
@@ -93,9 +110,9 @@ const getEmailTemplate = (
 <div class="container">
   <div class="header"><h1>🔬 LabLink</h1><p>Smart Digital Lab Inventory Management System</p></div>
   <div class="content">
-    <h2>Hi ${data.name}!</h2>
+    <h2>Hi ${safeName}!</h2>
     <p>Your email verification code is:</p>
-    <div class="otp-box"><p class="otp-code">${data.otp || "------"}</p></div>
+    <div class="otp-box"><p class="otp-code">${safeOtp}</p></div>
     <div class="warning"><p>⏰ This code expires in 10 minutes. Do not share it with anyone.</p></div>
     <p style="color:#94a3b8;font-size:14px;text-align:center;">If you didn't request this, ignore this email.</p>
   </div>
@@ -111,9 +128,9 @@ const getEmailTemplate = (
 <div class="container">
   <div class="header"><h1>🔬 LabLink</h1><p>Smart Digital Lab Inventory Management System</p></div>
   <div class="content">
-    <h2>Welcome, ${data.name}!</h2>
+    <h2>Welcome, ${safeName}!</h2>
     <p>Please verify your email address by clicking the button below:</p>
-    <div style="text-align:center;"><a href="${data.confirmationLink}" class="button">✓ Verify My Email</a></div>
+    <div style="text-align:center;"><a href="${safeConfirmUrl}" class="button">✓ Verify My Email</a></div>
     <div class="warning"><p>⏰ This verification link will expire in 24 hours.</p></div>
     <p style="color:#94a3b8;font-size:14px;text-align:center;">If you didn't create an account, you can safely ignore this email.</p>
   </div>
@@ -128,17 +145,17 @@ const getEmailTemplate = (
 <div class="container">
   <div class="header"><h1>🔬 LabLink</h1><p>Lab Inventory Management System</p></div>
   <div class="content">
-    <h2>Hello, ${data.name}! 👋</h2>
+    <h2>Hello, ${safeName}! 👋</h2>
     <p>Your LabLink account has been created. Here are your login credentials:</p>
     <div class="cred-box">
-      <div class="cred-item"><p class="cred-label">Email</p><p class="cred-value">${data.email || data.to}</p></div>
-      <div class="cred-item"><p class="cred-label">Password</p><p class="cred-value">${data.password || "********"}</p></div>
-      <div class="cred-item"><p class="cred-label">Role</p><p class="cred-value">${data.role || "User"}</p></div>
+      <div class="cred-item"><p class="cred-label">Email</p><p class="cred-value">${safeEmail}</p></div>
+      <div class="cred-item"><p class="cred-label">Password</p><p class="cred-value">${safePassword}</p></div>
+      <div class="cred-item"><p class="cred-label">Role</p><p class="cred-value">${safeRole}</p></div>
     </div>
     <div class="warning"><p>⚠️ <strong>Important:</strong> Please change your password after first login for security.</p></div>
     <div style="text-align:center;"><a href="${loginUrl}" class="button">🔐 Login to LabLink</a></div>
   </div>
-  <div class="footer"><p>Keep this email safe - it contains your login details</p><p>© 2025 LabLink</p></div>
+  <div class="footer"><p>Keep this email safe - it contains your login details</p><p>© 2026 LabLink</p></div>
 </div></body></html>`,
       };
 
@@ -151,10 +168,10 @@ const getEmailTemplate = (
   <div class="header"><h1>🔬 LabLink</h1><p>Lab Inventory Management System</p></div>
   <div class="content">
     <div class="success"><p>✅ <strong>Your account has been activated!</strong></p></div>
-    <h2 style="text-align:center;">Welcome to LabLink, ${data.name}! 🎉</h2>
+    <h2 style="text-align:center;">Welcome to LabLink, ${safeName}! 🎉</h2>
     <p style="text-align:center;">Your student account is now active. You can log in and start using the system.</p>
     <div class="cred-box">
-      <div class="cred-item"><p class="cred-label">Login Email</p><p class="cred-value">${data.email || data.to}</p></div>
+      <div class="cred-item"><p class="cred-label">Login Email</p><p class="cred-value">${safeEmail}</p></div>
     </div>
     <h3 style="color:#1e293b;font-size:16px;margin:25px 0 10px;">🚀 What You Can Do</h3>
     <ul>
@@ -165,7 +182,7 @@ const getEmailTemplate = (
     </ul>
     <div style="text-align:center;"><a href="${loginUrl}" class="button">🔐 Login Now</a></div>
   </div>
-  <div class="footer"><p>Need help? Contact your lab administrator</p><p>© 2025 LabLink</p></div>
+  <div class="footer"><p>Need help? Contact your lab administrator</p><p>© 2026 LabLink</p></div>
 </div></body></html>`,
       };
 
@@ -178,24 +195,24 @@ const getEmailTemplate = (
             : "<li>Full system administration</li><li>Manage users and roles</li><li>Configure system settings</li><li>Access all reports</li>";
 
       return {
-        subject: `🔬 LabLink - Your ${data.role || "Staff"} Account is Ready`,
+        subject: `🔬 LabLink - Your ${safeRole} Account is Ready`,
         html: `<!DOCTYPE html><html><head><meta charset="utf-8">${styles}</head><body>
 <div class="container">
   <div class="header"><h1>🔬 LabLink</h1><p>Lab Inventory Management System</p></div>
   <div class="content">
-    <h2 style="text-align:center;">Welcome to the Team, ${data.name}! 👋</h2>
+    <h2 style="text-align:center;">Welcome to the Team, ${safeName}! 👋</h2>
     <p style="text-align:center;">Your account has been created by the administrator.</p>
-    <div style="text-align:center;margin:20px 0;"><span class="role-badge">${data.role || "Staff"}</span></div>
+    <div style="text-align:center;margin:20px 0;"><span class="role-badge">${safeRole}</span></div>
     <div class="cred-box">
-      <div class="cred-item"><p class="cred-label">Login Email</p><p class="cred-value">${data.email || data.to}</p></div>
-      ${data.password ? `<div class="cred-item"><p class="cred-label">Temporary Password</p><p class="cred-value">${data.password}</p></div>` : ""}
+      <div class="cred-item"><p class="cred-label">Login Email</p><p class="cred-value">${safeEmail}</p></div>
+      ${data.password ? `<div class="cred-item"><p class="cred-label">Temporary Password</p><p class="cred-value">${safePassword}</p></div>` : ""}
     </div>
     <div class="warning"><p>⚠️ <strong>Important:</strong> Please change your password after first login.</p></div>
     <h3 style="color:#1e293b;font-size:16px;margin:25px 0 10px;">📋 Your Permissions Include</h3>
     <ul>${roleDesc}</ul>
     <div style="text-align:center;"><a href="${loginUrl}" class="button">🔐 Login to LabLink</a></div>
   </div>
-  <div class="footer"><p>Questions? Contact your administrator</p><p>© 2025 LabLink</p></div>
+  <div class="footer"><p>Questions? Contact your administrator</p><p>© 2026 LabLink</p></div>
 </div></body></html>`,
       };
     }
@@ -208,41 +225,41 @@ const getEmailTemplate = (
   <div class="header"><h1>🔬 LabLink</h1><p>Lab Inventory Management System</p></div>
   <div class="content">
     <h2>Password Reset Request 🔐</h2>
-    <p>Hi ${data.name}, we received a request to reset your password. Click the button below:</p>
-    <div style="text-align:center;"><a href="${data.confirmationLink}" class="button">Reset Password</a></div>
+    <p>Hi ${safeName}, we received a request to reset your password. Click the button below:</p>
+    <div style="text-align:center;"><a href="${safeConfirmUrl}" class="button">Reset Password</a></div>
     <div class="warning"><p>⏰ This link expires in 1 hour. If you didn't request this, ignore this email.</p></div>
   </div>
-  <div class="footer"><p>© 2025 LabLink</p></div>
+  <div class="footer"><p>© 2026 LabLink</p></div>
 </div></body></html>`,
       };
 
     default:
       return {
         subject: "LabLink Notification",
-        html: `<p>Hello ${data.name}, you have a notification from LabLink.</p>`,
+        html: `<p>Hello ${safeName}, you have a notification from LabLink.</p>`,
       };
   }
 };
 
 const handler = async (req: Request): Promise<Response> => {
-  const corsHeaders = getCorsHeaders(req);
-  console.log("=== Send Email Function Called (Gmail SMTP) ===");
+  const requestId = crypto.randomUUID();
+  const corsHeaders = getCorsHeaders(req, "GET, POST, OPTIONS");
+
+  const healthResp = handleHealthz(req, "send-email", corsHeaders);
+  if (healthResp) return healthResp;
 
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
+  if (req.method !== "POST") {
+    return jsonResponse({ success: false, error: "Method not allowed" }, 405, corsHeaders);
+  }
+
   try {
-    // ── Security: Enforce authentication and caller verification ──
     const authHeader = req.headers.get("Authorization") || req.headers.get("authorization");
     if (!authHeader) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Missing Authorization header" }),
-        {
-          status: 401,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        },
-      );
+      return jsonResponse({ success: false, error: "Missing Authorization header" }, 401, corsHeaders);
     }
 
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
@@ -251,16 +268,24 @@ const handler = async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
     const isServiceRole =
-      (Boolean(supabaseServiceKey) && token === supabaseServiceKey) ||
-      (Boolean(supabaseServiceKey) && authHeader === `Bearer ${supabaseServiceKey}`);
+      Boolean(supabaseServiceKey) &&
+      (token === supabaseServiceKey || authHeader === `Bearer ${supabaseServiceKey}`);
 
     let isAnon = false;
-    let authUser = null;
+    let authUser: any = null;
+    let callerRole = "";
+
+    const supabaseAdmin =
+      supabaseUrl && supabaseServiceKey
+        ? createClient(supabaseUrl, supabaseServiceKey, {
+            auth: { autoRefreshToken: false, persistSession: false },
+          })
+        : null;
 
     if (!isServiceRole) {
       if (
-        (Boolean(supabaseAnonKey) && token === supabaseAnonKey) ||
-        (Boolean(supabaseAnonKey) && authHeader === `Bearer ${supabaseAnonKey}`)
+        Boolean(supabaseAnonKey) &&
+        (token === supabaseAnonKey || authHeader === `Bearer ${supabaseAnonKey}`)
       ) {
         isAnon = true;
       } else {
@@ -271,170 +296,161 @@ const handler = async (req: Request): Promise<Response> => {
 
         const { data: userData, error: authError } = await supabase.auth.getUser(token);
         if (authError || !userData?.user) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Unauthorized: Invalid or expired token",
-            }),
-            {
-              status: 401,
-              headers: { "Content-Type": "application/json", ...corsHeaders },
-            },
-          );
+          return jsonResponse({ success: false, error: "Unauthorized: Invalid or expired token" }, 401, corsHeaders);
         }
         authUser = userData.user;
+        if (supabaseAdmin) {
+          const { data: roleData } = await supabaseAdmin
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", authUser.id)
+            .maybeSingle();
+          callerRole = roleData?.role || "";
+        }
       }
     }
 
-    // Get Gmail credentials from environment
     const GMAIL_USER = Deno.env.get("GMAIL_USER");
     const GMAIL_APP_PASSWORD = Deno.env.get("GMAIL_APP_PASSWORD");
-
     if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
-      console.error("Gmail credentials not configured!");
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error:
-            "Email service not configured. Admin needs to set GMAIL_USER and GMAIL_APP_PASSWORD in Supabase secrets.",
-        }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        },
+      return jsonResponse(
+        { success: false, error: "Email service not configured on server." },
+        500,
+        corsHeaders,
       );
     }
 
     const emailData: EmailRequest = await req.json();
-
-    // ── Security: Validate email type ──
     if (!ALLOWED_TYPES.includes(emailData.type)) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Invalid email type" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        },
-      );
+      return jsonResponse({ success: false, error: "Invalid email type" }, 400, corsHeaders);
     }
 
-    // ── Security: Validate recipient email ──
-    if (!emailData.to || !isValidEmail(emailData.to)) {
-      return new Response(
-        JSON.stringify({ success: false, error: "Invalid recipient email" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        },
-      );
+    const cleanRecipient = (emailData.to || "").trim().toLowerCase();
+    if (!cleanRecipient || !isValidEmail(cleanRecipient)) {
+      return jsonResponse({ success: false, error: "Invalid recipient email" }, 400, corsHeaders);
     }
+    emailData.to = cleanRecipient;
 
-    // ── Security: Anonymous callers may ONLY request verification emails with an active OTP session ──
-    if (isAnon) {
-      if (emailData.type !== "verification") {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: "Forbidden: Unauthenticated callers may only request OTP verification emails",
-          }),
-          {
-            status: 403,
-            headers: { "Content-Type": "application/json", ...corsHeaders },
-          },
-        );
-      }
+    // ── Role-Based Authorization for non-verification emails ──
+    if (!isServiceRole && emailData.type !== "verification") {
+      const isPrivileged = callerRole === "admin" || callerRole === "staff";
+      const isSelfVerificationLink =
+        (emailData.type === "confirmation" || emailData.type === "resend_confirmation") &&
+        authUser?.email?.toLowerCase() === cleanRecipient;
 
-      if (!emailData.otp) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Missing OTP in request" }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...corsHeaders },
-          },
-        );
-      }
-
-      // Verify against database that this OTP exists and is unexpired for this recipient
-      if (supabaseUrl && supabaseServiceKey) {
-        const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-          auth: { autoRefreshToken: false, persistSession: false },
+      if (isAnon || (!isPrivileged && !isSelfVerificationLink)) {
+        logStructured("WARN", "send-email", requestId, "forbidden_email_type", {
+          type: emailData.type,
+          callerRole: callerRole || (isAnon ? "anon" : "unknown"),
         });
-
-        const { data: otpRecord } = await supabaseAdmin
-          .from("otp_verifications")
-          .select("id, otp")
-          .eq("email", emailData.to)
-          .eq("verified", false)
-          .gt("expires_at", new Date().toISOString())
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (!otpRecord || otpRecord.otp !== emailData.otp) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Forbidden: Invalid, unverified, or expired OTP session for recipient",
-            }),
-            {
-              status: 403,
-              headers: { "Content-Type": "application/json", ...corsHeaders },
-            },
-          );
-        }
+        return jsonResponse(
+          { success: false, error: "Forbidden: Insufficient permissions to send this email type" },
+          403,
+          corsHeaders,
+        );
       }
     }
 
-    // ── Security: Sanitize name to prevent injection ──
-    emailData.name = (emailData.name || "User")
-      .replace(/[<>"'&]/g, "")
-      .slice(0, 100);
+    // ── Server-Side CSPRNG OTP Issuance for Verification Emails ──
+    if (emailData.type === "verification") {
+      if (!supabaseAdmin) {
+        return jsonResponse({ success: false, error: "OTP verification store unavailable" }, 500, corsHeaders);
+      }
 
-    console.log(`Email type: ${emailData.type}, To: ${emailData.to}, Auth: ${isServiceRole ? "service_role" : isAnon ? "anon" : authUser?.id}`);
+      // Enforce per-recipient hourly rate limit (max 5 requests/hour)
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const { count: recentCount } = await supabaseAdmin
+        .from("otp_verifications")
+        .select("*", { count: "exact", head: true })
+        .eq("email", cleanRecipient)
+        .gt("created_at", oneHourAgo);
 
+      if ((recentCount || 0) >= 5) {
+        return jsonResponse(
+          { success: false, error: "Too many OTP requests. Please wait before trying again." },
+          429,
+          corsHeaders,
+        );
+      }
+
+      // Never trust client-chosen OTP: generate CSPRNG 6-digit OTP server-side
+      const issuedOtp = isServiceRole && emailData.otp ? emailData.otp : generateSecureOtp();
+
+      // Invalidate previous active OTPs for this email
+      await supabaseAdmin
+        .from("otp_verifications")
+        .update({ verified: true })
+        .eq("email", cleanRecipient)
+        .eq("verified", false);
+
+      const { error: insertOtpErr } = await supabaseAdmin.from("otp_verifications").insert({
+        email: cleanRecipient,
+        otp: issuedOtp,
+        expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        verified: false,
+      });
+
+      if (insertOtpErr) {
+        logStructured("ERROR", "send-email", requestId, "otp_store_failed");
+        return jsonResponse({ success: false, error: "Failed to initialize verification code" }, 500, corsHeaders);
+      }
+
+      emailData.otp = issuedOtp;
+    }
+
+    emailData.name = (emailData.name || "User").trim().slice(0, 100);
     const { subject, html } = getEmailTemplate(emailData.type, emailData);
 
-    // Connect to Gmail SMTP
     const client = new SmtpClient();
+    const sendPromise = (async () => {
+      try {
+        await client.connectTLS({
+          hostname: "smtp.gmail.com",
+          port: 465,
+          username: GMAIL_USER,
+          password: GMAIL_APP_PASSWORD,
+        });
+        await client.send({
+          from: `LabLink System <${GMAIL_USER}>`,
+          to: cleanRecipient,
+          subject,
+          content: "Please view this email in an HTML-compatible email client.",
+          html,
+        });
+      } finally {
+        try {
+          await client.close();
+        } catch {
+          // ignore close errors
+        }
+      }
+    })();
 
-    await client.connectTLS({
-      hostname: "smtp.gmail.com",
-      port: 465,
-      username: GMAIL_USER,
-      password: GMAIL_APP_PASSWORD,
+    await Promise.race([
+      sendPromise,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("SMTP connection timed out")), 15_000),
+      ),
+    ]);
+
+    logStructured("INFO", "send-email", requestId, "email_sent", {
+      type: emailData.type,
+      actor: isServiceRole ? "service_role" : isAnon ? "anon" : authUser?.id,
     });
 
-    // Send email
-    await client.send({
-      from: `LabLink System <${GMAIL_USER}>`,
-      to: emailData.to,
-      subject: subject,
-      content: "Please view this email in an HTML-compatible email client.",
-      html: html,
-    });
-
-    await client.close();
-
-    console.log("✅ Email sent successfully to:", emailData.to);
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: `Email sent successfully to ${emailData.to}`,
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      },
+    return jsonResponse(
+      { success: true, message: "Email sent successfully" },
+      200,
+      corsHeaders,
     );
   } catch (error: any) {
-    console.error("❌ Email error:", error.message);
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      },
+    logStructured("ERROR", "send-email", requestId, "send_failed", {
+      reason: error?.message || "unknown",
+    });
+    return jsonResponse(
+      { success: false, error: "Failed to send email. Please try again shortly." },
+      500,
+      corsHeaders,
     );
   }
 };

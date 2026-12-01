@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
+import { printQrLabel } from "@/lib/printQrLabel";
 import {
   Plus,
   Search,
@@ -779,22 +780,11 @@ export default function ItemsPage() {
                                     const QRCodeMod = await import("qrcode");
                                     const qrUrl = `${window.location.origin}/scan/${item.id}`;
                                     const dataUrl = await QRCodeMod.default.toDataURL(qrUrl, { width: 256, margin: 2 });
-                                    const printWindow = window.open("", "_blank");
-                                    if (printWindow) {
-                                      const esc = (s: string) =>
-                                        s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                                      printWindow.document.write(
-                                        `<html><head><title>QR - ${esc(item.name)}</title></head>` +
-                                        `<body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;font-family:system-ui,sans-serif;">` +
-                                        `<div style="padding:28px;border:1px solid #e2e8f0;border-radius:12px;text-align:center;">` +
-                                        `<img src="${dataUrl}" alt="QR Code" style="width:200px;height:200px;" />` +
-                                        `<p style="margin:12px 0 4px;font-family:monospace;font-size:13px;color:#475569;">${esc(item.item_code || "")}</p>` +
-                                        `<p style="margin:0;font-size:16px;font-weight:600;color:#0f172a;">${esc(item.name)}</p>` +
-                                        `</div></body></html>`
-                                      );
-                                      printWindow.document.close();
-                                      printWindow.print();
-                                    }
+                                    printQrLabel({
+                                      dataUrl,
+                                      itemName: item.name,
+                                      itemCode: item.item_code || "",
+                                    });
                                   } catch {
                                     toast({ variant: "destructive", title: "QR Print Failed", description: "Could not generate QR label." });
                                   }

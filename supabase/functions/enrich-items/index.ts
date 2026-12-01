@@ -1,15 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-
-function getCorsHeaders(req: Request) {
-  const origin = req.headers.get("origin") || "*";
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-}
+import {
+  getCorsHeaders,
+  jsonResponse,
+  handleHealthz,
+  logStructured,
+} from "../_shared/security.ts";
 
 // ─── Keyword-based heuristics (always runs as fallback) ───────────────────────
 
@@ -317,6 +313,7 @@ async function fetchFromWikimediaCommons(
 
     const resp = await fetch(searchUrl, {
       headers: { "User-Agent": "LabLink-Inventory/1.0 (contact@lablink.app)" },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!resp.ok) {
@@ -371,6 +368,7 @@ async function fetchDescriptionFromWikipedia(
     const searchUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
     const resp = await fetch(searchUrl, {
       headers: { "User-Agent": "LabLink-Inventory/1.0" },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!resp.ok) {
@@ -379,6 +377,7 @@ async function fetchDescriptionFromWikipedia(
       const retryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(simplified)}`;
       const retryResp = await fetch(retryUrl, {
         headers: { "User-Agent": "LabLink-Inventory/1.0" },
+        signal: AbortSignal.timeout(8000),
       });
       if (!retryResp.ok) return null;
       const retryData = await retryResp.json();
@@ -402,6 +401,7 @@ async function fetchDescriptionFromDuckDuckGo(
     const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
     const resp = await fetch(url, {
       headers: { "User-Agent": "LabLink-Inventory/1.0" },
+      signal: AbortSignal.timeout(8000),
     });
     if (!resp.ok) return null;
     const data = await resp.json();
@@ -525,11 +525,19 @@ async function enrichItem(
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
 const handler = async (req: Request): Promise<Response> => {
-  const corsHeaders = getCorsHeaders(req);
+  const requestId = crypto.randomUUID();
+  const corsHeaders = getCorsHeaders(req, "GET, POST, OPTIONS");
+
+  const healthResp = handleHealthz(req, "enrich-items", corsHeaders);
+  if (healthResp) return healthResp;
 
   // CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
   }
 
   try {
@@ -641,26 +649,14 @@ const handler = async (req: Request): Promise<Response> => {
       noImages: results.filter((r) => r.image_count === 0).length,
       totalImages: results.reduce((sum, r) => sum + r.image_count, 0),
     };
-    console.log(
-      `Enrichment complete: ${stats.descriptions} descriptions, ` +
-        `${stats.fullImages} items with ${TARGET_IMAGE_COUNT}/5 images, ` +
-        `${stats.partialImages} partial, ${stats.noImages} no images, ` +
-        `${stats.totalImages} total images`,
-    );
+    logStructured("INFO", "enrich-items", requestId, "enrichment_complete", stats);
 
-    return new Response(JSON.stringify({ results, stats }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", ...corsHeaders },
-    });
+    return jsonResponse({ results, stats }, 200, corsHeaders);
   } catch (error: any) {
-    console.error("Enrich error:", error);
-    return new Response(
-      JSON.stringify({ error: error.message || "Internal server error" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      },
-    );
+    logStructured("ERROR", "enrich-items", requestId, "enrich_error", {
+      reason: error?.message || "unknown",
+    });
+    return jsonResponse({ error: "Failed to enrich items" }, 500, corsHeaders);
   }
 };
 

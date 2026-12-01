@@ -132,7 +132,7 @@ describe("Tier 4: Comprehensive System & UI Feature Verification", () => {
       expect(res2.isUUID).toBe(true);
 
       // 3. Unit-specific Scan URL format
-      const qr3 = `https://lablink.university.edu/scan/unit/${unitId}?kiosk=1`;
+      const qr3 = `https://lablink.university.edu/scan/unit/${unitId}?source=qr`;
       let parsedUnitId = "";
       if (qr3.includes("/scan/unit/")) {
         const parts = qr3.split("/scan/unit/");
@@ -548,13 +548,13 @@ describe("Tier 4: Comprehensive System & UI Feature Verification", () => {
       expect(blockedActive.checkoutDisabled).toBe(true);
     });
 
-    it("executes self-service kiosk checkout and return sequence", async () => {
+    it("executes custody checkout and return sequence", async () => {
       const studentId = "user-student-1";
       const itemId = "11111111-1111-1111-1111-111111111111"; // initial qty: 10
       mockSupabase.setCurrentUser(studentId);
 
-      // 1. Kiosk Checkout
-      const checkoutRes = await mockSupabase.rpc("kiosk_checkout", {
+      // 1. Checkout
+      const checkoutRes = await mockSupabase.rpc("custody_checkout", {
         p_item_id: itemId,
         p_due_date: new Date(Date.now() + 7 * 86400000).toISOString(),
       });
@@ -565,8 +565,8 @@ describe("Tier 4: Comprehensive System & UI Feature Verification", () => {
       const itemAfterCheckout = mockSupabase.db.items.find((i) => i.id === itemId);
       expect(itemAfterCheckout?.current_quantity).toBe(9);
 
-      // 2. Kiosk Return
-      const returnRes = await mockSupabase.rpc("kiosk_return", {
+      // 2. Return
+      const returnRes = await mockSupabase.rpc("custody_return", {
         p_issued_item_id: issuedId,
       });
 

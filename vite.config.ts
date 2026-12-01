@@ -157,7 +157,7 @@ export default defineConfig(({ mode }) => ({
         manualChunks: {
           "vendor-react": ["react", "react-dom", "react-router-dom"],
           "vendor-charts": ["recharts"],
-          "vendor-export": ["jspdf", "jspdf-autotable", "xlsx"],
+          "vendor-export": ["jspdf", "jspdf-autotable"],
           "vendor-supabase": ["@supabase/supabase-js", "@tanstack/react-query"],
         },
       },

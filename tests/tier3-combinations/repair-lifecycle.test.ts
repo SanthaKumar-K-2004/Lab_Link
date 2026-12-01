@@ -55,7 +55,7 @@ describe("Tier 3: Cross-Feature Combinations — Repair Lifecycle", () => {
     expect(underMaintItem?.status).toBe("under_maintenance");
 
     // Verify item cannot be checked out while under maintenance
-    const borrowAttempt = await mockSupabase.rpc("kiosk_checkout", {
+    const borrowAttempt = await mockSupabase.rpc("custody_checkout", {
       p_item_id: itemId,
       p_due_date: new Date().toISOString(),
     });

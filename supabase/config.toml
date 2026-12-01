@@ -15,3 +15,6 @@ verify_jwt = true
 [functions.chat]
 verify_jwt = true
 
+[functions.tally-proxy]
+verify_jwt = true
+

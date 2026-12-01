@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Download, Printer, Share2, Package, QrCode, Copy, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { printQrLabel } from "@/lib/printQrLabel";
 import QRCodeLib from "qrcode";
 
 interface ItemData {
@@ -78,69 +79,15 @@ export function QRPreviewModal({ item, open, onOpenChange }: QRPreviewModalProps
 
   const handlePrint = () => {
     if (!qrDataUrl || !item) return;
-    
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
+
+    const ok = printQrLabel({
+      dataUrl: qrDataUrl,
+      itemName: item.name,
+      itemCode: item.item_code || "",
+    });
+    if (!ok) {
       toast({ variant: "destructive", title: "Error", description: "Could not open print window" });
-      return;
     }
-    
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>QR Code - ${item.name}</title>
-          <style>
-            body {
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: center;
-              min-height: 100vh;
-              margin: 0;
-              font-family: system-ui, -apple-system, sans-serif;
-            }
-            .qr-container {
-              text-align: center;
-              padding: 20px;
-              border: 2px solid #e5e7eb;
-              border-radius: 12px;
-            }
-            .qr-image {
-              width: 200px;
-              height: 200px;
-            }
-            .item-name {
-              font-size: 18px;
-              font-weight: bold;
-              margin: 10px 0 5px;
-            }
-            .item-code {
-              font-size: 14px;
-              color: #6b7280;
-              font-family: monospace;
-            }
-            @media print {
-              body { margin: 0; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="qr-container">
-            <img src="${qrDataUrl}" class="qr-image" alt="QR Code" />
-            <div class="item-name">${item.name}</div>
-            <div class="item-code">${item.item_code}</div>
-          </div>
-          <script>
-            window.onload = function() {
-              window.print();
-              window.onafterprint = function() { window.close(); };
-            };
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
   };
 
   const handleShare = async () => {

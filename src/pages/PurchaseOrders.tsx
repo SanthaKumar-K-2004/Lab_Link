@@ -450,11 +450,14 @@ export default function PurchaseOrders() {
           vendorData?.state_code ||
           (vendorData?.gstin ? String(vendorData.gstin).slice(0, 2) : ""),
         sellerPincode: vendorData?.pincode || "",
-        buyerGstin: "", // Configure institution GSTIN before IRP upload
+        buyerGstin: tallyConfig?.buyer_gstin || "",
         buyerName: tallyConfig?.company_name || "Lab",
-        buyerAddress: "",
-        buyerState: "",
-        buyerStateCode: "",
+        buyerAddress: tallyConfig?.buyer_address || "",
+        buyerState: tallyConfig?.buyer_state || "",
+        buyerStateCode: tallyConfig?.buyer_gstin
+          ? String(tallyConfig.buyer_gstin).slice(0, 2)
+          : "",
+        buyerPincode: tallyConfig?.buyer_pincode || "",
         invoiceNumber: po.po_number,
         invoiceDate: po.order_date
           ? format(new Date(po.order_date), "dd/MM/yyyy")
